@@ -27,6 +27,7 @@ import { useAuthStore, systemAssistantService, SYSTEM_ASSISTANT_GREETING, SYSTEM
 import { navigationRef } from '../../../navigation/navigationRef';
 import { useSensitiveCapture } from '../../../security/ScreenCaptureBoundary';
 import { ASSISTANT_CATEGORIES, type AssistantAction } from '@spartan-g/shared-services/src/services/system-assistant';
+import { V1_FEATURES } from '../../../config/v1-features';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -34,6 +35,15 @@ const BUBBLE_SIZE = 60;
 const MARGIN = 20;
 const INITIAL_LEFT = SCREEN_WIDTH - BUBBLE_SIZE - MARGIN;
 const INITIAL_TOP = SCREEN_HEIGHT - BUBBLE_SIZE - MARGIN - 110;
+const visibleAssistantCategories = ASSISTANT_CATEGORIES.filter(
+  (category) => category.title !== 'Garden and Forest' || (V1_FEATURES.garden && V1_FEATURES.forest),
+);
+
+function isAssistantActionEnabled(action: AssistantAction) {
+  if (action === 'garden') return V1_FEATURES.garden;
+  if (action === 'forest') return V1_FEATURES.forest;
+  return true;
+}
 
 interface ChatBubbleMsg {
   role: 'user' | 'assistant';
@@ -206,7 +216,7 @@ export function AssistantBubble() {
 
   const follow = (action: AssistantAction) => {
     const auth = useAuthStore.getState();
-    if (!owner || auth.session !== session || auth.status !== 'authenticated' || auth.session?.role !== 'student' || !navigationRef.isReady()) return;
+    if (!isAssistantActionEnabled(action) || !owner || auth.session !== session || auth.status !== 'authenticated' || auth.session?.role !== 'student' || !navigationRef.isReady()) return;
     closeChat();
     if (action === 'forest') navigationRef.navigate('Student', { screen: 'Forest' });
     else {
@@ -301,7 +311,7 @@ export function AssistantBubble() {
                       <Text style={m.role === 'user' ? styles.userText : styles.assistantText}>
                         {m.text}
                       </Text>
-                      {m.actions?.map(action => <Pressable key={action} accessibilityRole="button" style={styles.question} onPress={() => follow(action)}><Text style={styles.questionText}>Open {action === 'forest' ? 'My Forest / History' : action} →</Text></Pressable>)}
+                      {m.actions?.filter(isAssistantActionEnabled).map(action => <Pressable key={action} accessibilityRole="button" style={styles.question} onPress={() => follow(action)}><Text style={styles.questionText}>Open {action === 'forest' ? 'My Forest / History' : action} →</Text></Pressable>)}
                     </View>
                   </View>
                 ))}
@@ -317,9 +327,9 @@ export function AssistantBubble() {
                   </View>
                 )}
                 {!!owner && <View style={styles.suggestions}>
-                  <Text style={styles.suggestionTitle}>{category === null ? 'What would you like help with?' : ASSISTANT_CATEGORIES[category].title}</Text>
+                  <Text style={styles.suggestionTitle}>{category === null ? 'What would you like help with?' : visibleAssistantCategories[category].title}</Text>
                   {category !== null && <Pressable accessibilityRole="button" style={styles.question} onPress={() => setCategory(null)}><Text style={styles.questionText}>‹ All topics</Text></Pressable>}
-                  {category === null ? ASSISTANT_CATEGORIES.map((c, index) => <Pressable key={c.title} accessibilityRole="button" style={styles.question} onPress={() => setCategory(index)}><Text style={styles.questionText}>{c.title} ›</Text></Pressable>) : ASSISTANT_CATEGORIES[category].questions.map(question => <Pressable key={question} accessibilityRole="button" accessibilityState={{ disabled: loading }} disabled={loading} style={styles.question} onPress={() => void send(question)}><Text style={styles.questionText}>{question}</Text></Pressable>)}
+                  {category === null ? visibleAssistantCategories.map((c, index) => <Pressable key={c.title} accessibilityRole="button" style={styles.question} onPress={() => setCategory(index)}><Text style={styles.questionText}>{c.title} ›</Text></Pressable>) : visibleAssistantCategories[category].questions.map(question => <Pressable key={question} accessibilityRole="button" accessibilityState={{ disabled: loading }} disabled={loading} style={styles.question} onPress={() => void send(question)}><Text style={styles.questionText}>{question}</Text></Pressable>)}
                 </View>}
               </ScrollView>
 

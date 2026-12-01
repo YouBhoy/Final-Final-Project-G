@@ -21,6 +21,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { isGardenBackendEnabled, getGardenOperations } from '@spartan-g/shared-services/src/services/garden-backend';
 import { GardenRewardStatus } from '../../garden/GardenRewardStatus';
 import { clientGardenRewardsAvailable, gardenUnavailableMessage } from '@spartan-g/shared-services/src/config/garden-capabilities';
+import { V1_FEATURES } from '../../config/v1-features';
 
 export function GardenScreen() {
   const { width: screenWidth, fontScale } = useWindowDimensions();
@@ -161,7 +162,7 @@ export function GardenScreen() {
       <Text style={styles.stateTitle}>{loading ? 'Loading your garden...' : gardenEmpty ? 'Your Garden is ready for its first record' : 'Unable to Load Garden'}</Text>
       {!loading && <Text style={styles.stateMessage}>{gardenEmpty ? 'No saved Garden record was found. Your confirmed check-ins remain available in My Forest. No progress or rewards have been added.' : error}</Text>}
       {!loading && <TouchableOpacity testID="garden-retry" accessibilityRole="button" onPress={handleRefresh}><Text style={styles.stateTitle}>Try again</Text></TouchableOpacity>}
-      {!loading && <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Forest')}><Text style={styles.stateMessage}>Open My Forest</Text></TouchableOpacity>}
+      {!loading && V1_FEATURES.forest && <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Forest')}><Text style={styles.stateMessage}>Open My Forest</Text></TouchableOpacity>}
     </View></View>;
   }
   const xpNeededForNextLevel = garden.level * 50;
@@ -176,10 +177,12 @@ export function GardenScreen() {
         <View style={styles.headerBacking}><Text style={styles.title} accessibilityRole="header">My Garden</Text><Text style={styles.subtitle}>Your growth journey — keep watering!</Text></View>
         {screenWidth >= 360 && fontScale < 1.2 && <View style={styles.inspiration} pointerEvents="none"><Text style={styles.inspirationText}>A Healthier You,{'\n'}A Stronger Spartan</Text></View>}
       </View>
-      <TouchableOpacity testID="garden-forest-shortcut" style={styles.forestButton} activeOpacity={0.8} onPress={() => navigation.navigate('Forest')} accessibilityRole="button" accessibilityLabel="Open My Forest">
-        <View style={styles.forestIcon}><MaterialCommunityIcons name="tree" size={30} color="#3B8443" /></View>
-        <View style={styles.flexCopy}><Text style={styles.forestLabel}>My Forest</Text><Text style={styles.forestHint}>See every check-in you've planted</Text></View><Feather name="chevron-right" size={23} color="#50725A" />
-      </TouchableOpacity>
+      {V1_FEATURES.forest && (
+        <TouchableOpacity testID="garden-forest-shortcut" style={styles.forestButton} activeOpacity={0.8} onPress={() => navigation.navigate('Forest')} accessibilityRole="button" accessibilityLabel="Open My Forest">
+          <View style={styles.forestIcon}><MaterialCommunityIcons name="tree" size={30} color="#3B8443" /></View>
+          <View style={styles.flexCopy}><Text style={styles.forestLabel}>My Forest</Text><Text style={styles.forestHint}>See every check-in you've planted</Text></View><Feather name="chevron-right" size={23} color="#50725A" />
+        </TouchableOpacity>
+      )}
       <View style={styles.treeCard}>
         <View style={styles.sceneFrame}>
           <GardenHeroScene level={garden.level} backgroundSource={require('../../../assets/garden-forest-scenery-v1.jpg')} onWaterPress={handleWaterPress} wateringDisabled={wateringBusy || (!isGardenBackendEnabled() && !clientGardenRewardsAvailable)} />
