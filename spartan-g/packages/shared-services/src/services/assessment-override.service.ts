@@ -1,4 +1,4 @@
-import { Timestamp, serverTimestamp, getDoc, doc, getFirestoreDb } from '../firebase/firestore';
+import { Timestamp, serverTimestamp, where } from '../firebase/firestore';
 import { COLLECTIONS } from '@spartan-g/shared-types';
 import { BaseRepository } from '../repositories/base.repository';
 
@@ -20,6 +20,14 @@ class AssessmentOverrideRepository extends BaseRepository<AssessmentOverrideDocu
 const assessmentOverrideRepository = new AssessmentOverrideRepository();
 
 class AssessmentOverrideService {
+  private async findOverride(assessmentId: string, studentId: string) {
+    const [override] = await assessmentOverrideRepository.getAll([
+      where('assessmentId', '==', assessmentId),
+      where('studentId', '==', studentId),
+    ]);
+    return override ?? null;
+  }
+
   /**
    * Get the effective max attempts for a student on a given assessment.
    * Checks for an override first; falls back to the provided default.
@@ -29,9 +37,8 @@ class AssessmentOverrideService {
     studentId: string,
     defaultMaxAttempts: number,
   ): Promise<number> {
-    const docId = `${assessmentId}_${studentId}`;
     try {
-      const override = await assessmentOverrideRepository.getById(docId);
+      const override = await this.findOverride(assessmentId, studentId);
       if (override && override.maxAttemptsOverride > 0) {
         return override.maxAttemptsOverride;
       }
@@ -48,11 +55,8 @@ class AssessmentOverrideService {
     assessmentId: string,
     studentId: string,
   ): Promise<(AssessmentOverrideDocument & { id: string }) | null> {
-    const docId = `${assessmentId}_${studentId}`;
     try {
-      const snapshot = await getDoc(doc(getFirestoreDb(), COLLECTIONS.ASSESSMENT_OVERRIDES, docId));
-      if (!snapshot.exists()) return null;
-      return { id: snapshot.id, ...(snapshot.data() as AssessmentOverrideDocument) };
+      return await this.findOverride(assessmentId, studentId);
     } catch (error) {
       // Only real Firestore errors (permission, network) should surface
       throw new Error('Attempt allowance could not be checked. Reconnect and try again.');
@@ -71,7 +75,7 @@ class AssessmentOverrideService {
     reason?: string,
   ): Promise<void> {
     const docId = `${assessmentId}_${studentId}`;
-    const existing = await assessmentOverrideRepository.getById(docId);
+    const existing = await this.findOverride(assessmentId, studentId);
     const now = serverTimestamp() as Timestamp;
 
     if (existing) {

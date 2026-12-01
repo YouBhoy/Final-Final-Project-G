@@ -8,9 +8,7 @@ import {
   AssessmentAnswer,
   AssessmentDefinitionDocument,
 } from '@spartan-g/shared-types';
-import { Timestamp, serverTimestamp, where, orderBy, runTransaction, doc, getFirestoreDb } from '../firebase/firestore';
-import { draftRevision } from './assessment-draft';
-import { getDocFromServer } from 'firebase/firestore';
+import { Timestamp, serverTimestamp, where, orderBy, runTransaction, collection, doc, getFirestoreDb } from '../firebase/firestore';
 import { assessmentRepository } from '../repositories/assessment.repository';
 import { assessmentTemplateRepository } from '../repositories/assessment-template.repository';
 import { assessmentQuestionRepository } from '../repositories/assessment-question.repository';
@@ -100,7 +98,10 @@ class AssessmentService {
     // Validate all required questions have responses
     const questions = await assessmentQuestionRepository.getByTemplate(assessment.templateId);
     const requiredQuestions = questions.filter((q) => q.isRequired);
-    const responses = await assessmentResponseRepository.getByAssessment(assessmentId);
+    const responses = await assessmentResponseRepository.getByAssessmentForStudent(
+      assessmentId,
+      studentId,
+    );
     const answeredQuestionIds = new Set(responses.map((r) => r.questionId));
 
     const unansweredRequired = requiredQuestions.filter(
@@ -213,34 +214,39 @@ class AssessmentService {
 
     const now = serverTimestamp() as Timestamp;
     const attemptId = `${assessmentId}_${studentId}_${attemptCount + 1}`;
+    const db = getFirestoreDb();
+    const attemptRef = doc(db, 'assessment_attempts', attemptId);
+    const createMarker = doc(collection(db, 'assessment_attempts')).id;
 
-    await runTransaction(getFirestoreDb(), async tx => {
-      const ref=doc(getFirestoreDb(),'assessment_attempts',attemptId), saved=(await tx.get(ref)).data();
-      if(saved) {
-        if(saved.studentId===studentId&&saved.assessmentId===assessmentId&&saved.status==='in_progress') return;
-        throw new Error('The assessment attempt already exists. Refresh your assessments.');
-      }
-      tx.set(ref, {
-      assessmentId,
-      studentId,
-      answers: [],
-      status: 'in_progress',
-      startedAt: now,
-      attemptNumber: attemptCount + 1,
-      draftRevision: 0,
-      createdAt: now,
-      updatedAt: now,
+    try {
+      await runTransaction(db, async tx => {
+        // A create-only marker makes a racing set fail the rules' update allowlist.
+        tx.set(attemptRef, {
+          id: createMarker,
+          assessmentId,
+          studentId,
+          answers: [],
+          status: 'in_progress',
+          startedAt: now,
+          attemptNumber: attemptCount + 1,
+          createdAt: now,
+          updatedAt: now,
+        });
       });
-    });
+    } catch (error) {
+      const racedAttempt = await assessmentAttemptRepository.getInProgressAttempt(
+        assessmentId,
+        studentId,
+      );
+      if (racedAttempt) return racedAttempt.id;
+      throw error;
+    }
 
     return attemptId;
   }
 
   async saveAnswer(attemptId: string, answer: AssessmentAnswer): Promise<void> {
     const ref=doc(getFirestoreDb(),'assessment_attempts',attemptId);
-    for(let retry=0;retry<3;retry++) {
-    let observed:number|undefined;
-    try {
     await runTransaction(getFirestoreDb(), async tx => {
     const attempt = (await tx.get(ref)).data();
     if (!attempt) {
@@ -249,42 +255,30 @@ class AssessmentService {
     if (attempt.status !== 'in_progress') {
       throw new Error('Cannot modify a submitted or graded attempt');
     }
-    observed=draftRevision(attempt.draftRevision);
 
-    // Replace serverTimestamp() sentinel with a plain Date (serverTimestamp() is not supported inside arrays)
     const safeAnswer: AssessmentAnswer = {
       ...answer,
-      answeredAt: new Date() as unknown as Timestamp,
+      answeredAt: Timestamp.now(),
     };
 
-    // Upsert: replace answer if question already answered, append if new
-    const existingIndex = attempt.answers.findIndex(
+    const answers: AssessmentAnswer[] = Array.isArray(attempt.answers) ? attempt.answers : [];
+    const existingIndex = answers.findIndex(
       (a: AssessmentAnswer) => a.questionId === answer.questionId,
     );
 
     let updatedAnswers: AssessmentAnswer[];
     if (existingIndex >= 0) {
-      updatedAnswers = [...attempt.answers];
+      updatedAnswers = [...answers];
       updatedAnswers[existingIndex] = safeAnswer;
     } else {
-      updatedAnswers = [...attempt.answers, safeAnswer];
+      updatedAnswers = [...answers, safeAnswer];
     }
 
     tx.update(ref, {
       answers: updatedAnswers,
-      draftRevision: draftRevision(attempt.draftRevision)+1,
       updatedAt: serverTimestamp(),
     });
     });
-    return;
-    } catch(error) {
-      // Rules can reject a stale optimistic commit before the SDK emits ABORTED.
-      // Retry only after an authorized server read proves a competing draft revision.
-      if(retry===2||(error as {code?:string}).code!=='permission-denied'||observed===undefined)throw error;
-      const fresh=(await getDocFromServer(ref)).data();
-      if(!fresh||fresh.status!=='in_progress'||draftRevision(fresh.draftRevision)===observed)throw error;
-    }
-    }
   }
 
   async submitAttempt(

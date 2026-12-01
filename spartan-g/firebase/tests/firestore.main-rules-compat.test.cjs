@@ -1,7 +1,10 @@
 const assert = require('node:assert/strict');
+const fsSync = require('node:fs');
 const fs = require('node:fs/promises');
+const Module = require('node:module');
 const path = require('node:path');
 const { after, before, beforeEach, test } = require('node:test');
+const ts = require('typescript');
 const {
   assertFails,
   assertSucceeds,
@@ -24,6 +27,82 @@ const {
 
 const projectId = 'demo-spartan-g-main-compat';
 let testEnv;
+const repositoryRoot = path.resolve(__dirname, '../..');
+
+function loadAssessmentDraftModule() {
+  const filename = path.join(repositoryRoot, 'packages/shared-services/src/services/assessment-draft.ts');
+  const source = fsSync.readFileSync(filename, 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+    },
+  }).outputText;
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = Module._nodeModulePaths(path.dirname(filename));
+  loaded._compile(compiled, filename);
+  return loaded.exports;
+}
+
+const { DraftConflict, saveDraftSnapshot } = loadAssessmentDraftModule();
+let repositoryDb;
+let repositoryUid;
+
+function loadAssessmentResponseRepository() {
+  const filename = path.join(repositoryRoot, 'packages/shared-services/src/repositories/assessment-response.repository.ts');
+  const source = fsSync.readFileSync(filename, 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+    },
+  }).outputText;
+  const originalLoad = Module._load;
+  const firestoreSdk = require('firebase/firestore');
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = Module._nodeModulePaths(path.dirname(filename));
+  Module._load = function (request, parent, isMain) {
+    if (parent && parent.filename === filename) {
+      if (request === '@spartan-g/shared-types') {
+        return { COLLECTIONS: { ASSESSMENT_RESPONSES: 'assessment_responses' } };
+      }
+      if (request === '../firebase/firestore') {
+        return { ...firestoreSdk, getFirestoreDb: () => repositoryDb };
+      }
+      if (request === '../firebase/auth') {
+        return { getFirebaseAuth: () => ({ currentUser: repositoryUid ? { uid: repositoryUid } : null }) };
+      }
+      if (request === './base.repository') {
+        return {
+          BaseRepository: class {
+            constructor(collectionName) {
+              this.collectionName = collectionName;
+            }
+            async getAll(constraints = []) {
+              const collectionRef = firestoreSdk.collection(repositoryDb, this.collectionName);
+              const target = constraints.length
+                ? firestoreSdk.query(collectionRef, ...constraints)
+                : firestoreSdk.query(collectionRef);
+              const snapshot = await firestoreSdk.getDocs(target);
+              return snapshot.docs.map((document) => ({ ...document.data(), id: document.id }));
+            }
+          },
+        };
+      }
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    loaded._compile(compiled, filename);
+  } finally {
+    Module._load = originalLoad;
+  }
+  return loaded.exports.assessmentResponseRepository;
+}
+
+const assessmentResponseRepository = loadAssessmentResponseRepository();
 
 before(async () => {
   const rulesPath = process.env.FIRESTORE_RULES_PATH;
@@ -94,72 +173,210 @@ test('mobile signup writes the accepted student and initial profile shapes', asy
   }));
 });
 
-test('assessment start, resume, response lookup, and draft-save shapes', async () => {
+test('assessment start, draft save, resume, and missing override query succeed', async () => {
   await seed([
     ['users', 'student-a', { uid: 'student-a', role: 'student', isActive: true }],
     ['assessments', 'assessment-a', { isPublished: true, maxAttempts: 3 }],
-    ['assessments', 'new-assessment', { isPublished: true, maxAttempts: 3 }],
-    ['assessments', 'allowed-assessment', { isPublished: true, maxAttempts: 3 }],
-    ['assessment_attempts', 'assessment-a_student-a_1', {
-      assessmentId: 'assessment-a',
-      studentId: 'student-a',
-      answers: [],
-      status: 'in_progress',
-      startedAt: Timestamp.now(),
-      attemptNumber: 1,
-      draftRevision: 0,
-      createdAt: Timestamp.now(),
-      updatedAt: Timestamp.now(),
-    }],
-    ['assessment_responses', 'response-a', {
-      assessmentId: 'assessment-a',
-      studentId: 'student-a',
-      questionId: 'question-a',
-      value: '1',
-    }],
   ]);
   const studentDb = testEnv.authenticatedContext('student-a').firestore();
 
   await assertSucceeds(getDoc(doc(studentDb, 'assessments', 'assessment-a')));
+  const overrideQuery = await assertSucceeds(getDocs(query(
+    collection(studentDb, 'assessment_overrides'),
+    where('assessmentId', '==', 'assessment-a'),
+    where('studentId', '==', 'student-a'),
+  )));
+  assert.equal(overrideQuery.empty, true);
+
+  const attemptRef = doc(studentDb, 'assessment_attempts', 'assessment-a_student-a_1');
+  const createAttempt = (marker) => runTransaction(studentDb, async (transaction) => {
+    transaction.set(attemptRef, {
+      id: marker,
+      assessmentId: 'assessment-a',
+      studentId: 'student-a',
+      answers: [],
+      status: 'in_progress',
+      startedAt: serverTimestamp(),
+      attemptNumber: 1,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  });
+  await assertSucceeds(createAttempt(doc(collection(studentDb, 'assessment_attempts')).id));
   await assertSucceeds(getDocs(query(
     collection(studentDb, 'assessment_attempts'),
     where('assessmentId', '==', 'assessment-a'),
     where('studentId', '==', 'student-a'),
     where('status', '==', 'in_progress'),
   )));
-  await assertFails(getDoc(doc(studentDb, 'assessment_overrides', 'assessment-a_student-a')));
-  await assertFails(getDoc(doc(studentDb, 'assessment_attempts', 'new-assessment_student-a_1')));
-  await assertFails(setDoc(doc(studentDb, 'assessment_attempts', 'new-assessment_student-a_1'), {
-    assessmentId: 'new-assessment',
-    studentId: 'student-a',
-    answers: [],
-    status: 'in_progress',
-    startedAt: serverTimestamp(),
-    attemptNumber: 1,
-    draftRevision: 0,
-    createdAt: serverTimestamp(),
+  await assertSucceeds(updateDoc(attemptRef, {
+    answers: [
+      { questionId: 'q1', value: '2', answeredAt: Timestamp.now() },
+      { questionId: 'q2', value: '0', answeredAt: Timestamp.now() },
+    ],
     updatedAt: serverTimestamp(),
   }));
-  await assertSucceeds(setDoc(doc(studentDb, 'assessment_attempts', 'allowed-assessment_student-a_1'), {
-    assessmentId: 'allowed-assessment',
-    studentId: 'student-a',
-    answers: [],
-    status: 'in_progress',
-    startedAt: serverTimestamp(),
-    attemptNumber: 1,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }));
-  await assertFails(getDocs(query(
-    collection(studentDb, 'assessment_responses'),
+  const resumed = await assertSucceeds(getDoc(doc(studentDb, 'assessment_attempts', 'assessment-a_student-a_1')));
+  assert.deepEqual(
+    Object.fromEntries(resumed.data().answers.map((answer) => [answer.questionId, answer.value])),
+    { q1: '2', q2: '0' },
+  );
+  assert.equal(Object.hasOwn(resumed.data(), 'draftRevision'), false);
+  await assertFails(createAttempt(doc(collection(studentDb, 'assessment_attempts')).id));
+  const afterDuplicate = await assertSucceeds(getDoc(attemptRef));
+  assert.deepEqual(
+    Object.fromEntries(afterDuplicate.data().answers.map((answer) => [answer.questionId, answer.value])),
+    { q1: '2', q2: '0' },
+  );
+  const resumedAfterRace = await assertSucceeds(getDocs(query(
+    collection(studentDb, 'assessment_attempts'),
     where('assessmentId', '==', 'assessment-a'),
-    where('questionId', '==', 'question-a'),
+    where('studentId', '==', 'student-a'),
+    where('status', '==', 'in_progress'),
   )));
-  await assertFails(updateDoc(doc(studentDb, 'assessment_attempts', 'assessment-a_student-a_1'), {
-    answers: [{ questionId: 'question-a', value: '1', answeredAt: new Date() }],
-    draftRevision: 1,
-    updatedAt: serverTimestamp(),
-  }));
+  assert.equal(resumedAfterRace.size, 1);
+  assert.equal(resumedAfterRace.docs[0].id, attemptRef.id);
+});
+
+test('an in-session answer snapshot advances the baseline before the submit snapshot', async () => {
+  await seed([
+    ['users', 'student-a', { uid: 'student-a', role: 'student', isActive: true }],
+    ['assessment_attempts', 'assessment-a_student-a_1', {
+      assessmentId: 'assessment-a',
+      studentId: 'student-a',
+      answers: [
+        { questionId: 'q1', value: '0', answeredAt: Timestamp.now() },
+        { questionId: 'q2', value: '0', answeredAt: Timestamp.now() },
+      ],
+      status: 'in_progress',
+      startedAt: Timestamp.now(),
+      attemptNumber: 1,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    }],
+  ]);
+  const studentDb = testEnv.authenticatedContext('student-a').firestore();
+  const attemptId = 'assessment-a_student-a_1';
+  const loaded = await assertSucceeds(getDoc(doc(studentDb, 'assessment_attempts', attemptId)));
+  let baseline = loaded.data().answers.map(({ questionId, value }) => ({ questionId, value }));
+
+  baseline = await saveDraftSnapshot(
+    studentDb,
+    attemptId,
+    'student-a',
+    [{ questionId: 'q1', value: '1' }, { questionId: 'q2', value: '0' }],
+    baseline,
+    () => true,
+  );
+  baseline = await saveDraftSnapshot(
+    studentDb,
+    attemptId,
+    'student-a',
+    [{ questionId: 'q1', value: '1' }, { questionId: 'q2', value: '2' }],
+    baseline,
+    () => true,
+  );
+
+  const submitted = await assertSucceeds(getDoc(doc(studentDb, 'assessment_attempts', attemptId)));
+  assert.deepEqual(
+    Object.fromEntries(submitted.data().answers.map(({ questionId, value }) => [questionId, value])),
+    { q1: '1', q2: '2' },
+  );
+  assert.deepEqual(
+    baseline.map(({ questionId, value }) => ({ questionId, value })),
+    [{ questionId: 'q1', value: '1' }, { questionId: 'q2', value: '2' }],
+  );
+});
+
+test('stale assessment snapshot from a second client is rejected', async () => {
+  await seed([
+    ['users', 'student-a', { uid: 'student-a', role: 'student', isActive: true }],
+    ['assessment_attempts', 'assessment-a_student-a_1', {
+      assessmentId: 'assessment-a',
+      studentId: 'student-a',
+      answers: [{ questionId: 'q1', value: '0', answeredAt: Timestamp.now() }],
+      status: 'in_progress',
+      startedAt: Timestamp.now(),
+      attemptNumber: 1,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    }],
+  ]);
+  const firstClient = testEnv.authenticatedContext('student-a').firestore();
+  const secondClient = testEnv.authenticatedContext('student-a').firestore();
+  const baseline = [{ questionId: 'q1', value: '0' }];
+
+  const savedByFirst = await saveDraftSnapshot(
+    firstClient,
+    'assessment-a_student-a_1',
+    'student-a',
+    [{ questionId: 'q1', value: '1' }],
+    baseline,
+    () => true,
+  );
+  assert.deepEqual(savedByFirst.map(({ questionId, value }) => ({ questionId, value })), [
+    { questionId: 'q1', value: '1' },
+  ]);
+
+  await assert.rejects(
+    saveDraftSnapshot(
+      secondClient,
+      'assessment-a_student-a_1',
+      'student-a',
+      [{ questionId: 'q1', value: '2' }],
+      baseline,
+      () => true,
+    ),
+    (error) => error instanceof DraftConflict && error.code === 'draft-conflict',
+  );
+});
+
+test('student and assigned facilitator response queries are scoped to one student', async () => {
+  await seed([
+    ['users', 'student-a', { uid: 'student-a', role: 'student', isActive: true }],
+    ['users', 'student-b', { uid: 'student-b', role: 'student', isActive: true }],
+    ['users', 'facilitator-a', { uid: 'facilitator-a', role: 'facilitator', isActive: true }],
+    ['users', 'facilitator-b', { uid: 'facilitator-b', role: 'facilitator', isActive: true }],
+    ['facilitator_student_links', 'facilitator-a_student-a', {
+      facilitatorId: 'facilitator-a',
+      studentId: 'student-a',
+      status: 'accepted',
+      requestedAt: Timestamp.now(),
+    }],
+    ['assessment_responses', 'response-a', {
+      assessmentId: 'assessment-a',
+      studentId: 'student-a',
+      questionId: 'q1',
+      value: '1',
+    }],
+    ['assessment_responses', 'response-b', {
+      assessmentId: 'assessment-a',
+      studentId: 'student-b',
+      questionId: 'q1',
+      value: '2',
+    }],
+  ]);
+
+  const studentDb = testEnv.authenticatedContext('student-a').firestore();
+  const assignedFacilitatorDb = testEnv.authenticatedContext('facilitator-a').firestore();
+  const unassignedFacilitatorDb = testEnv.authenticatedContext('facilitator-b').firestore();
+
+  repositoryDb = studentDb;
+  repositoryUid = 'student-a';
+  const ownResponses = await assertSucceeds(assessmentResponseRepository.getByAssessment('assessment-a'));
+  assert.equal(ownResponses.length, 1);
+  await assertFails(assessmentResponseRepository.getByAssessmentForFacilitator('assessment-a', 'student-b'));
+
+  repositoryDb = assignedFacilitatorDb;
+  repositoryUid = 'facilitator-a';
+  const assignedResponses = await assertSucceeds(
+    assessmentResponseRepository.getByAssessmentForFacilitator('assessment-a', 'student-a'),
+  );
+  assert.equal(assignedResponses.length, 1);
+
+  repositoryDb = unassignedFacilitatorDb;
+  repositoryUid = 'facilitator-b';
+  await assertFails(assessmentResponseRepository.getByAssessmentForFacilitator('assessment-a', 'student-a'));
 });
 
 test('mobile appointment request overlap check and legacy booking write', async () => {
