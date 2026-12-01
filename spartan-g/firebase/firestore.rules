@@ -40,42 +40,36 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == uid;
     }
 
-    function validLink(linkId, data) {
-      return data.keys().hasAll(['studentId', 'facilitatorId', 'status', 'requestedAt'])
-        && data.keys().hasOnly(['studentId', 'facilitatorId', 'status', 'requestedAt', 'respondedAt', 'notes', 'createdAt', 'updatedAt', 'appointmentId'])
-        && data.studentId is string && data.facilitatorId is string
-        && linkId == data.facilitatorId + '_' + data.studentId
-        && data.status in ['pending', 'accepted', 'rejected']
-        && get(/databases/$(database)/documents/users/$(data.studentId)).data.role == 'student'
-        && get(/databases/$(database)/documents/users/$(data.facilitatorId)).data.role == 'facilitator'
-        && get(/databases/$(database)/documents/users/$(data.facilitatorId)).data.isActive == true;
+    function isAssignedFacilitator(studentId) {
+      let link = get(/databases/$(database)/documents/facilitator_student_links/$(request.auth.uid + '_' + studentId));
+      return isFacilitator()
+        && link.data.facilitatorId == request.auth.uid
+        && link.data.studentId == studentId
+        && link.data.status == 'accepted';
     }
 
-    // ─── Users ─────────────────────────────────────────────────
-    match /users/{userId} {
-      allow read: if isOwner(userId)
-        || isFacilitatorOrAdmin()
-        || (isStudent() && resource.data.role == 'facilitator' && resource.data.isActive == true);
-      allow create: if request.auth != null
-        && request.auth.uid == userId
-        && request.resource.data.uid == userId
-        && request.resource.data.role == 'student'
-        && request.resource.data.isActive == true;
-      allow update: if isOwner(userId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isActive'])
-        || isSuperAdmin();
-      allow delete: if isSuperAdmin();
+    function canReadStudent(studentId) {
+      return isSuperAdmin() || isAssignedFacilitator(studentId);
     }
 
-    // ─── Profiles ──────────────────────────────────────────────
-    match /profiles/{userId} {
-      allow read: if isOwner(userId)
-        || isFacilitatorOrAdmin()
-        || (isStudent() && get(/databases/$(database)/documents/users/$(userId)).data.role == 'facilitator' && get(/databases/$(database)/documents/users/$(userId)).data.isActive == true);
-      allow create, update: if isOwner(userId) || isSuperAdmin();
-      allow delete: if isSuperAdmin();
+    function canReadStudentIdentity(studentId) {
+      let consent = get(/databases/$(database)/documents/student_identity_consents/$(request.auth.uid + '_' + studentId));
+      return isAssignedFacilitator(studentId)
+        && consent.data.studentId == studentId
+        && consent.data.facilitatorId == request.auth.uid;
     }
 
+    function hasBookedStudentIdentity(studentId) {
+      let link = get(/databases/$(database)/documents/facilitator_student_links/$(request.auth.uid + '_' + studentId));
+      let appointmentId = link.data.get('appointmentId', '__missing__');
+      let booking = get(/databases/$(database)/documents/appointments/$(appointmentId));
+      return isAssignedFacilitator(studentId)
+        && booking.data.studentId == studentId
+        && booking.data.facilitatorId == request.auth.uid
+        && booking.data.status in ['accepted', 'completed'];
+    }
+
+    // Assignment and risk severity never constitute a student's request to disclose identity.
     match /student_identity_consents/{consentId} {
       allow read: if isSuperAdmin() || (isActiveUser() && resource == null)
         || (isStudent() && resource.data.studentId == request.auth.uid)
@@ -92,6 +86,135 @@ service cloud.firestore {
       allow delete: if isStudent() && resource.data.studentId == request.auth.uid;
     }
 
+    function studentIdentityUnchanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['studentId', 'assessmentId', 'attemptNumber', 'templateId', 'courseId', 'isPublished']);
+    }
+
+    function validLink(linkId, data) {
+      return data.keys().hasAll(['studentId', 'facilitatorId', 'status', 'requestedAt'])
+        && data.keys().hasOnly(['studentId', 'facilitatorId', 'status', 'requestedAt', 'respondedAt', 'notes', 'createdAt', 'updatedAt', 'appointmentId'])
+        && data.studentId is string && data.facilitatorId is string
+        && linkId == data.facilitatorId + '_' + data.studentId
+        && data.status in ['pending', 'accepted', 'rejected']
+        && get(/databases/$(database)/documents/users/$(data.studentId)).data.role == 'student'
+        && get(/databases/$(database)/documents/users/$(data.facilitatorId)).data.role == 'facilitator'
+        && get(/databases/$(database)/documents/users/$(data.facilitatorId)).data.isActive == true;
+    }
+
+    // ─── Users ─────────────────────────────────────────────────
+    // Spark-compatible listing: trusted maintenance publishes display metadata only.
+    match /assessment_catalog/{assessmentId} {
+      allow read: if isActiveUser() && resource.data.isPublished == true;
+      allow write: if false;
+    }
+
+    match /platform_settings/{settingId} {
+      allow read: if settingId == 'privacy_policy' && isActiveUser();
+      function validPolicy() {
+        let data = request.resource.data;
+        return data.keys().hasAll(['title', 'body', 'version', 'updatedBy', 'updatedAt'])
+          && data.keys().hasOnly(['title', 'body', 'version', 'updatedBy', 'updatedAt'])
+          && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+          && data.body is string && data.body.size() > 0 && data.body.size() <= 20000
+          && data.title.matches('[\\s\\S]*\\S[\\s\\S]*') && data.body.matches('[\\s\\S]*\\S[\\s\\S]*')
+          && data.version is int && data.updatedBy == request.auth.uid && data.updatedAt == request.time;
+      }
+      allow create: if settingId == 'privacy_policy' && isSuperAdmin() && validPolicy() && request.resource.data.version == 1;
+      allow update: if settingId == 'privacy_policy' && isSuperAdmin() && validPolicy() && request.resource.data.version == resource.data.version + 1;
+      allow delete: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId)
+        || isSuperAdmin()
+        || (resource.data.role == 'student' && (canReadStudentIdentity(userId) || hasBookedStudentIdentity(userId)))
+        || (isStudent() && resource.data.role == 'facilitator' && resource.data.isActive == true);
+      // Public signup is student-only. Staff accounts must be provisioned
+      // by a trusted backend or an existing active super admin.
+      allow create: if isAuthenticated()
+        && (
+          (request.auth.uid == userId
+            && validStudentRegistration(userId))
+          || isSuperAdmin()
+        );
+      // Students cannot edit their own account/profile fields (campus, displayName,
+      // photoURL, email, role, ...): account changes are managed by a super admin.
+      // The only key a student client may still touch is
+      // updatedAt, which the shared repository stamps on every write.
+      // Facilitators keep editing their own profile, except role and isActive.
+      allow update: if isSuperAdmin()
+        || (isOwner(userId)
+          && resource.data.role == 'student'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt']))
+        || (isOwner(userId)
+          && resource.data.role != 'student'
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isActive']));
+      allow delete: if isSuperAdmin();
+    }
+
+    function validStudentRegistration(userId) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'campus', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'campus', 'isActive', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.role == 'student'
+        && data.isActive == true
+        && data.email is string
+        && data.displayName is string
+        && data.campus is string
+        && data.campus.size() > 0
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    // ─── Profiles ──────────────────────────────────────────────
+    match /profiles/{userId} {
+      allow read: if (isActiveUser() && isOwner(userId))
+        || isSuperAdmin() || canReadStudentIdentity(userId)
+        || (isStudent() && get(/databases/$(database)/documents/users/$(userId)).data.role == 'facilitator' && get(/databases/$(database)/documents/users/$(userId)).data.isActive == true);
+      // Students are read-only on their own profile. They may only create the
+      // initial {uid, campus} document at registration; everything after that is
+      // managed by a super admin through Firestore rules. Facilitators keep editing their own profile.
+      allow create: if isSuperAdmin()
+        || (isActiveUser() && isOwner(userId)
+          && (get(/databases/$(database)/documents/users/$(userId)).data.role != 'student'
+            || request.resource.data.keys().hasOnly(['uid', 'campus', 'createdAt', 'updatedAt'])));
+      allow update: if isSuperAdmin()
+        || (isActiveUser() && isOwner(userId)
+          && get(/databases/$(database)/documents/users/$(userId)).data.role != 'student');
+      allow delete: if isSuperAdmin();
+    }
+
+    // ─── Campuses (admin-managed directory) ───────────────────
+    // Active users can read active campuses for registration, profiles, and
+    // facilitator filtering. Super Admins can manage the directory, but
+    // deletion is intentionally disabled so existing user references remain valid.
+    match /campuses/{campusId} {
+      allow read: if isSuperAdmin() || resource.data.isActive == true;
+      allow create, update: if isSuperAdmin();
+      allow delete: if false;
+    }
+
+    // ─── Resources (shared library behind every /resources page) ──
+    // Read: any active user. Non-admins may only LIST published entries
+    // (their query must include isActive == true to be provable), while a
+    // Super Admin may list everything.
+    // Write: Super Admin only — students/facilitators can never mutate
+    // the library, even by calling Firestore directly.
+    match /resources/{resourceId} {
+      // Only published student-facing educational resources are public.
+      allow read: if (resource.data.isActive == true && resource.data.audience in ['all', 'students'])
+        || isSuperAdmin()
+        || (isStudent()
+          && resource.data.isActive == true
+          && resource.data.audience in ['all', 'students'])
+        || (isFacilitator()
+          && resource.data.isActive == true
+          && resource.data.audience in ['all', 'facilitators']);
+      allow create, update, delete: if isSuperAdmin();
+    }
+
     // ─── Courses ───────────────────────────────────────────────
     match /courses/{courseId} {
       allow read: if isActiveUser()
@@ -102,12 +225,14 @@ service cloud.firestore {
     // ─── Enrollments ───────────────────────────────────────────
     match /enrollments/{enrollmentId} {
       allow read: if isActiveUser()
-        && (resource.data.studentId == request.auth.uid || isFacilitatorOrAdmin());
+        && (resource.data.studentId == request.auth.uid || canReadStudent(resource.data.studentId));
       allow create: if isStudent()
         && request.resource.data.studentId == request.auth.uid;
-      allow update: if isFacilitatorOrAdmin()
-        || (isStudent() && resource.data.studentId == request.auth.uid);
-      allow delete: if isFacilitatorOrAdmin();
+      allow update: if isSuperAdmin()
+        || (studentIdentityUnchanged()
+          && (isAssignedFacilitator(resource.data.studentId)
+            || (isStudent() && resource.data.studentId == request.auth.uid)));
+      allow delete: if canReadStudent(resource.data.studentId);
     }
 
     // ─── Assignments ───────────────────────────────────────────
@@ -119,35 +244,55 @@ service cloud.firestore {
     // ─── Submissions ───────────────────────────────────────────
     match /submissions/{submissionId} {
       allow read: if isActiveUser()
-        && (resource.data.studentId == request.auth.uid || isFacilitatorOrAdmin());
+        && (resource.data.studentId == request.auth.uid || canReadStudent(resource.data.studentId));
       allow create: if isStudent()
         && request.resource.data.studentId == request.auth.uid;
-      allow update: if isFacilitatorOrAdmin()
-        || (isStudent()
+      allow update: if isSuperAdmin()
+        || (studentIdentityUnchanged() && isAssignedFacilitator(resource.data.studentId))
+        || (studentIdentityUnchanged() && isStudent()
           && resource.data.studentId == request.auth.uid
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['score', 'feedback']));
-      allow delete: if isFacilitatorOrAdmin();
+      allow delete: if canReadStudent(resource.data.studentId);
     }
 
     // ─── Notifications ─────────────────────────────────────────
     match /notifications/{notificationId} {
-      allow read, update: if isOwner(resource.data.userId);
-      allow create: if isAuthenticated();
+      function relatedAppointment() {
+        let appointment = getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.relatedId)).data;
+        return (appointment.studentId == request.auth.uid && appointment.facilitatorId == request.resource.data.userId)
+          || (appointment.facilitatorId == request.auth.uid && appointment.studentId == request.resource.data.userId);
+      }
+      function connectedRecipient() {
+        let other = request.resource.data.userId;
+        let facilitatorId = isFacilitator() ? request.auth.uid : other;
+        let studentId = isStudent() ? request.auth.uid : other;
+        let link = getAfter(/databases/$(database)/documents/facilitator_student_links/$(facilitatorId + '_' + studentId)).data;
+        return link.status == 'accepted' && link.facilitatorId == facilitatorId && link.studentId == studentId;
+      }
+      allow read: if isActiveUser() && isOwner(resource.data.userId);
+      // Clients may mark their own notifications read, never change the
+      // recipient or content to inject an alert into another user's inbox.
+      allow update: if isActiveUser() && isOwner(resource.data.userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead', 'updatedAt'])
+        && request.resource.data.isRead is bool;
+      // Admin inboxes accept only trusted admin/backend writers. Preserve
+      // student/facilitator appointment and messaging notifications.
+      allow create: if isActiveUser()
+        && (isSuperAdmin()
+          || (request.resource.data.userId == request.auth.uid)
+          || (get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.role != 'super_admin'
+            && (connectedRecipient()
+              || (request.resource.data.type in ['appointment', 'reschedule'] && relatedAppointment()))));
       allow delete: if isOwner(resource.data.userId) || isSuperAdmin();
     }
 
     // ─── Device Tokens (FCM) ───────────────────────────────────
     match /device_tokens/{tokenId} {
-      allow read: if isOwner(resource.data.uid)
-        || isSuperAdmin()
-        || (isAuthenticated() && (
-          exists(/databases/$(database)/documents/conversations/$(request.auth.uid + '_' + resource.data.uid))
-          || exists(/databases/$(database)/documents/conversations/$(resource.data.uid + '_' + request.auth.uid))
-          || exists(/databases/$(database)/documents/facilitator_student_links/$(request.auth.uid + '_' + resource.data.uid))
-          || exists(/databases/$(database)/documents/facilitator_student_links/$(resource.data.uid + '_' + request.auth.uid))
-        ));
-      allow create, update: if isAuthenticated()
+      allow read: if isOwner(resource.data.uid) || isSuperAdmin();
+      allow create: if isActiveUser()
         && request.resource.data.uid == request.auth.uid;
+      allow update: if isActiveUser() && isOwner(resource.data.uid)
+        && request.resource.data.uid == resource.data.uid;
       allow delete: if isOwner(resource.data.uid) || isSuperAdmin();
     }
 
@@ -161,36 +306,49 @@ service cloud.firestore {
     }
 
     // ─── Audit Logs ────────────────────────────────────────────
+    // The trail is append-only: nobody (not even a Super Admin) can edit or
+    // delete entries, and actors can only write entries attributed to
+    // themselves — so a compromised session cannot forge another admin's trail.
     match /audit_logs/{logId} {
       allow read: if isSuperAdmin();
-      allow create: if isFacilitatorOrAdmin();
+      allow create: if isSuperAdmin()
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.action in [
+          'SUPERADMIN_UPDATED_STUDENT_PROFILE',
+          'SUPERADMIN_UPDATED_FACILITATOR_PROFILE',
+          'SUPERADMIN_UPDATED_ADMIN_PROFILE',
+          'SUPERADMIN_CHANGED_PASSWORD',
+          'SUPERADMIN_UPDATED_ACCOUNT_NAME',
+          'SUPERADMIN_CHANGED_USER_ROLE',
+          'SUPERADMIN_ASSIGNED_STUDENT',
+          'SUPERADMIN_CREATED_RESOURCE',
+          'SUPERADMIN_UPDATED_RESOURCE',
+          'SUPERADMIN_DELETED_RESOURCE',
+          'SUPERADMIN_CREATED_CAMPUS',
+          'SUPERADMIN_UPDATED_CAMPUS',
+          'SUPERADMIN_SET_ASSESSMENT_OVERRIDE',
+          'SUPERADMIN_REMOVED_ASSESSMENT_OVERRIDE'
+        ]
+        && request.resource.data.resource in ['profiles', 'users', 'auth', 'resources', 'campuses', 'assessment_overrides'];
       allow update, delete: if false;
     }
 
     // ─── Risk Alerts (facilitator feature) ─────────────────────
     match /risk_alerts/{alertId} {
-      allow read: if isFacilitatorOrAdmin()
+      allow read: if isSuperAdmin()
+        || (isFacilitator() && resource == null)
+        || (resource.data.facilitatorId == request.auth.uid && isAssignedFacilitator(resource.data.studentId))
         || (isStudent() && resource.data.studentId == request.auth.uid);
-      allow create, update: if isFacilitatorOrAdmin();
+      allow create: if isSuperAdmin()
+        || (request.resource.data.facilitatorId == request.auth.uid && isAssignedFacilitator(request.resource.data.studentId));
+      allow update: if isSuperAdmin()
+        || (resource.data.facilitatorId == request.auth.uid && isAssignedFacilitator(resource.data.studentId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.status in ['open', 'acknowledged', 'resolved']);
       allow delete: if isSuperAdmin();
     }
 
-    // ─── Assessment Overrides (facilitator feature) ──────────────
-    match /assessment_overrides/{overrideId} {
-      allow read: if isFacilitatorOrAdmin()
-        || (isStudent() && resource.data.studentId == request.auth.uid);
-      allow create: if isFacilitatorOrAdmin()
-        && request.resource.data.grantedBy == request.auth.uid
-        && request.resource.data.maxAttemptsOverride is int
-        && request.resource.data.maxAttemptsOverride >= 1
-        && request.resource.data.maxAttemptsOverride <= 10;
-      allow update: if isFacilitatorOrAdmin()
-        && request.resource.data.maxAttemptsOverride is int
-        && request.resource.data.maxAttemptsOverride >= 1
-        && request.resource.data.maxAttemptsOverride <= 10;
-      allow delete: if isSuperAdmin();
-    }
-
+    // ─── Appointments ──────────────────────────────────────────
     function bookingTimeValid(data) {
       let manilaNow = request.time + duration.value(8, 'h');
       let sunday = manilaNow.date() + duration.value(7 - (manilaNow.dayOfWeek() % 7), 'd') - duration.value(8, 'h');
@@ -217,15 +375,25 @@ service cloud.firestore {
         && reserved('s', data.studentId, first + 1, appointmentId);
     }
 
+    // Public scheduling data excludes student identities, notes and outcomes.
     function availabilityMatches(data, appointmentId) {
       let public = getAfter(/databases/$(database)/documents/appointment_availability/$(appointmentId)).data;
       return public.facilitatorId == data.facilitatorId && public.scheduledAt == data.scheduledAt
         && public.durationMinutes == data.durationMinutes && public.status == data.status;
     }
-
     function availabilitySynchronized(data, appointmentId) {
       return get(/databases/$(database)/documents/appointment_booking_config/spark).data.get('availabilityVersion', 0) != 1
         || availabilityMatches(data, appointmentId);
+    }
+    match /appointment_availability/{appointmentId} {
+      allow read: if isActiveUser();
+      allow create, update: if isActiveUser()
+        && request.resource.data.keys().hasOnly(['facilitatorId', 'scheduledAt', 'durationMinutes', 'status'])
+        && availabilityMatches(getAfter(/databases/$(database)/documents/appointments/$(appointmentId)).data, appointmentId)
+        && (isSuperAdmin()
+          || getAfter(/databases/$(database)/documents/appointments/$(appointmentId)).data.studentId == request.auth.uid
+          || getAfter(/databases/$(database)/documents/appointments/$(appointmentId)).data.facilitatorId == request.auth.uid);
+      allow delete: if isSuperAdmin();
     }
 
     function bookingLinkValid(appointmentId, data) {
@@ -247,29 +415,13 @@ service cloud.firestore {
         && data.status == 'accepted' && data.respondedAt == request.time;
     }
 
-    function validBookingCampus(data) {
-      let campus = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('campus', null);
-      return !data.keys().hasAny(['campus'])
-        || (campus is string && campus.size() > 0 && data.campus == campus);
-    }
-
-    match /appointment_availability/{appointmentId} {
-      allow read: if isActiveUser();
-      allow create, update: if isActiveUser()
-        && request.resource.data.keys().hasOnly(['facilitatorId', 'scheduledAt', 'durationMinutes', 'status'])
-        && availabilityMatches(getAfter(/databases/$(database)/documents/appointments/$(appointmentId)).data, appointmentId)
-        && (isSuperAdmin()
-          || getAfter(/databases/$(database)/documents/appointments/$(appointmentId)).data.studentId == request.auth.uid
-          || getAfter(/databases/$(database)/documents/appointments/$(appointmentId)).data.facilitatorId == request.auth.uid);
-      allow delete: if isSuperAdmin();
-    }
-
     match /appointment_booking_config/{configId} {
       allow read: if isActiveUser();
       allow write: if false;
     }
 
     match /appointment_reservations/{reservationId} {
+      // Availability metadata only. Private appointment notes are never copied here.
       allow read: if isActiveUser();
       function validReservation() {
         let data = request.resource.data;
@@ -296,8 +448,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ─── Appointments ──────────────────────────────────────────
+    function validBookingCampus(data) {
+      let campus = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('campus', null);
+      // Older clients may omit this analytics snapshot. Validate it when supplied.
+      return !data.keys().hasAny(['campus'])
+        || (campus is string && campus.size() > 0 && data.campus == campus);
+    }
+
     match /appointments/{appointmentId} {
+      // Availability has a separate public projection; appointment contents are private.
       allow read: if isSuperAdmin()
         || (isFacilitator() && resource.data.facilitatorId == request.auth.uid)
         || (isStudent() && resource.data.studentId == request.auth.uid);
@@ -356,7 +515,7 @@ service cloud.firestore {
             && resource.data.status == 'pending'
             && request.resource.data.status in ['accepted', 'rejected']
             && request.resource.data.respondedAt == request.time
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt', 'updatedAt']))
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt', 'updatedAt']))
           || (acceptingBooking(request.resource.data)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt', 'updatedAt', 'appointmentId'])));
       allow delete: if isSuperAdmin();
@@ -364,15 +523,25 @@ service cloud.firestore {
 
     // ─── Conversations & Messages ──────────────────────────────
     match /conversations/{conversationId} {
-      // Read: allow existence-check reads even if document doesn't exist yet;
-      // otherwise require participant membership.
-      allow read: if isActiveUser()
-        && (!exists(/databases/$(database)/documents/conversations/$(conversationId))
-          || request.auth.uid in resource.data.participantIds);
-      // Create: user must be one of the participants being added
-      allow create: if isActiveUser()
-        && request.auth.uid in request.resource.data.participantIds;
-      // Update: user must be participant AND only allowed metadata fields can change
+      function validParticipants() {
+        let participants = request.resource.data.participantIds;
+        let first = get(/databases/$(database)/documents/users/$(participants[0])).data;
+        let second = get(/databases/$(database)/documents/users/$(participants[1])).data;
+        let facilitatorId = first.role == 'facilitator' ? participants[0] : participants[1];
+        let studentId = first.role == 'student' ? participants[0] : participants[1];
+        let link = getAfter(/databases/$(database)/documents/facilitator_student_links/$(facilitatorId + '_' + studentId)).data;
+        return participants is list && participants.size() == 2 && participants[0] != participants[1]
+          && first.isActive == true && second.isActive == true
+          && ((first.role == 'student' && second.role == 'facilitator') || (first.role == 'facilitator' && second.role == 'student'))
+          && link.status == 'accepted' && link.studentId == studentId && link.facilitatorId == facilitatorId;
+      }
+      // Reads may only look at resource.data (request.resource is null on reads).
+      // `resource == null` lets the get-then-create transactions (appointment
+      // acceptance, ensureConversation) probe a conversation that doesn't exist yet.
+      allow read: if isSuperAdmin() || isActiveUser()
+        && (resource == null || request.auth.uid in resource.data.participantIds);
+      // Participants may only touch last-message metadata and unread counts;
+      // participantIds can never be changed by a client update.
       allow update: if isActiveUser()
         && request.auth.uid in resource.data.participantIds
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -381,9 +550,24 @@ service cloud.firestore {
           'lastMessageId',
           'lastMessageSenderId',
           'lastMessageType',
+          'lastMessageStatus',
           'unreadCount',
           'updatedAt',
-        ]);
+        ])
+        // The status of the last message may only move forward, and only the recipient
+        // (not the sender) may advance it. A new send resets it to 'sent'.
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMessageStatus'])
+          || (request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMessageId'])
+              && request.resource.data.lastMessageStatus == 'sent'
+              && request.resource.data.lastMessageSenderId == request.auth.uid)
+          || (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMessageId'])
+              && resource.data.get('lastMessageSenderId', '') != request.auth.uid
+              && request.resource.data.lastMessageStatus in ['delivered', 'read']
+              && (resource.data.get('lastMessageStatus', 'sent') == 'sent'
+                  || (resource.data.get('lastMessageStatus', 'sent') == 'delivered'
+                      && request.resource.data.lastMessageStatus == 'read'))));
+      allow create: if isSuperAdmin() || (isActiveUser()
+        && request.auth.uid in request.resource.data.participantIds && validParticipants());
       allow delete: if isSuperAdmin();
     }
 
@@ -397,30 +581,106 @@ service cloud.firestore {
           || exists(/databases/$(database)/documents/conversations/$(resource.data.conversationId))
             && get(/databases/$(database)/documents/conversations/$(resource.data.conversationId)).data.participantIds.hasAny([request.auth.uid]));
       allow create: if isActiveUser()
-        && request.resource.data.senderId == request.auth.uid;
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.conversationId is string
+        && exists(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId))
+        && request.auth.uid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.participantIds
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 4000
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        // New messages always start as 'sent'; delivery and read stamps come from the recipient.
+        && request.resource.data.get('status', 'sent') == 'sent'
+        && !request.resource.data.keys().hasAny(['deliveredAt', 'readAt']);
+      // Only the recipient (a participant who is not the sender) may update a message,
+      // and only to record delivery or reading. Status can never move backwards.
       allow update: if isActiveUser()
         && exists(/databases/$(database)/documents/conversations/$(resource.data.conversationId))
         && get(/databases/$(database)/documents/conversations/$(resource.data.conversationId)).data.participantIds.hasAny([request.auth.uid])
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'updatedAt'])
+        && resource.data.senderId != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'status', 'deliveredAt', 'readAt', 'updatedAt'])
         && (
-          !resource.data.keys().hasAny(['readBy'])
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['readBy'])
           || (
-            request.resource.data.readBy.hasAll(resource.data.readBy)
-            && request.resource.data.readBy.size() == resource.data.readBy.size() + 1
+            request.resource.data.readBy.hasAny([request.auth.uid])
+            && (
+              !resource.data.keys().hasAny(['readBy'])
+              || (
+                request.resource.data.readBy.hasAll(resource.data.readBy)
+                && request.resource.data.readBy.size() == resource.data.readBy.size() + 1
+              )
+            )
           )
         )
-        && request.resource.data.readBy.hasAny([request.auth.uid]);
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
+          || (
+            request.resource.data.status in ['delivered', 'read']
+            && (
+              resource.data.get('status', 'sent') == 'sent'
+              || (resource.data.get('status', 'sent') == 'delivered' && request.resource.data.status == 'read')
+            )
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['deliveredAt'])
+          || (!resource.data.keys().hasAny(['deliveredAt']) && request.resource.data.deliveredAt == request.time)
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['readAt'])
+          || (!resource.data.keys().hasAny(['readAt']) && request.resource.data.readAt == request.time)
+        )
+        // A status/timestamp change must be paired with the matching state: no readAt unless read.
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['readAt'])
+          || request.resource.data.status == 'read'
+        );
       allow delete: if isSuperAdmin();
     }
 
     // ─── Work Hours Schedules ──────────────────────────────────
+    // Message metadata is written atomically with the corresponding message.
+    // Clients can create only their own immutable event; reads and edits stay
+    // server-only. Without this rule, Firestore rejects the entire send
+    // transaction even when the conversation itself is authorized.
+    match /notification_outbox/{eventId} {
+      function validMessageOutbox() {
+        let data = request.resource.data;
+        let messagePath = /databases/$(database)/documents/messages/$(data.messageId);
+        let conversationPath = /databases/$(database)/documents/conversations/$(data.conversationId);
+        let message = getAfter(messagePath).data;
+        let conversation = getAfter(conversationPath).data;
+        return isActiveUser()
+          && data.keys().hasAll(['schemaVersion', 'kind', 'messageId', 'conversationId', 'senderId', 'createdAt'])
+          && data.keys().hasOnly(['schemaVersion', 'kind', 'messageId', 'conversationId', 'senderId', 'createdAt'])
+          && data.schemaVersion == 1
+          && data.kind == 'message.created'
+          && data.messageId is string && data.conversationId is string
+          && data.senderId == request.auth.uid
+          && eventId == 'message_' + data.messageId
+          && data.createdAt == request.time
+          && !exists(messagePath) && existsAfter(messagePath)
+          && message.senderId == request.auth.uid
+          && message.conversationId == data.conversationId
+          && message.createdAt == request.time
+          && existsAfter(conversationPath)
+          && conversation.participantIds is list
+          && request.auth.uid in conversation.participantIds;
+      }
+
+      allow create: if validMessageOutbox();
+      allow read, update, delete: if false;
+    }
+
     match /work_hours_schedules/{scheduleId} {
       allow read: if isFacilitatorOrAdmin()
         || (isActiveUser() && resource.data.facilitatorId != null);
       allow create: if isFacilitator()
         && request.resource.data.facilitatorId == request.auth.uid;
       allow update: if isFacilitator()
-        && resource.data.facilitatorId == request.auth.uid;
+        && resource.data.facilitatorId == request.auth.uid
+        && request.resource.data.facilitatorId == resource.data.facilitatorId;
       allow delete: if isFacilitator()
         && resource.data.facilitatorId == request.auth.uid;
     }
@@ -429,7 +689,7 @@ service cloud.firestore {
     match /appointment_slots/{slotId} {
       // Any active user can read available slots
       allow read: if isActiveUser()
-        && (resource.data.status == 'available' || isFacilitatorOrAdmin());
+        && (resource.data.status == 'available' || isSuperAdmin());
       // Facilitators can read all their own slots
       allow read: if isFacilitator()
         && resource.data.facilitatorId == request.auth.uid;
@@ -438,6 +698,7 @@ service cloud.firestore {
         && request.resource.data.facilitatorId == request.auth.uid;
       allow update: if isFacilitator()
         && resource.data.facilitatorId == request.auth.uid
+        && request.resource.data.facilitatorId == resource.data.facilitatorId
         && resource.data.status == 'available';
       allow delete: if isFacilitator()
         && resource.data.facilitatorId == request.auth.uid
@@ -446,7 +707,12 @@ service cloud.firestore {
       allow update: if isStudent()
         && resource.data.status == 'available'
         && request.resource.data.status == 'reserved'
-        && request.resource.data.appointmentId is string;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'appointmentId', 'updatedAt'])
+        && request.resource.data.appointmentId is string
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.studentId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.facilitatorId == resource.data.facilitatorId
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.status in ['requested', 'accepted']
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.scheduledAt == resource.data.startTime;
     }
 
     // ─── Assessment Templates (Phase 3A) ───────────────────────
@@ -466,97 +732,130 @@ service cloud.firestore {
     match /assessments/{assessmentId} {
       allow read: if isActiveUser()
         && (
-          resource.data.studentId == request.auth.uid
-          || resource.data.isPublished == true
-          || isFacilitatorOrAdmin()
+          resource.data.get('studentId', '') == request.auth.uid
+          || (!resource.data.keys().hasAny(['studentId']) && resource.data.get('isPublished', false) == true)
+          || isSuperAdmin()
+          || (resource.data.keys().hasAny(['studentId']) && isAssignedFacilitator(resource.data.studentId))
         );
       allow create: if isStudent()
-        && request.resource.data.studentId == request.auth.uid;
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['id', 'templateId', 'studentId', 'status', 'submittedAt', 'responseCount', 'createdAt', 'updatedAt']);
       allow create: if isSuperAdmin();
-      allow update: if isFacilitatorOrAdmin()
-        || (isStudent()
+      allow update: if isSuperAdmin()
+        || (studentIdentityUnchanged() && isAssignedFacilitator(resource.data.studentId))
+        || (studentIdentityUnchanged() && isStudent()
           && resource.data.studentId == request.auth.uid
           && resource.data.status == 'in_progress');
-      allow delete: if isFacilitatorOrAdmin();
+      allow delete: if isSuperAdmin() || isAssignedFacilitator(resource.data.studentId);
     }
 
     // ─── Assessment Responses (Phase 3A) ───────────────────────
     match /assessment_responses/{responseId} {
       allow read: if isActiveUser()
-        && (resource.data.studentId == request.auth.uid || isFacilitatorOrAdmin());
+        && (resource.data.studentId == request.auth.uid || canReadStudent(resource.data.studentId));
       allow create: if isStudent()
         && request.resource.data.studentId == request.auth.uid;
-      allow update: if isStudent()
+      allow update: if studentIdentityUnchanged() && isStudent()
         && resource.data.studentId == request.auth.uid;
-      allow delete: if isFacilitatorOrAdmin();
+      allow delete: if canReadStudent(resource.data.studentId);
     }
 
-    // ─── Assessment AI Summaries (facilitator-only) ──────────────
+    // ─── Assessment AI Summaries (facilitator-only, server-written) ──
+    // Written exclusively by the generateAssessmentSummary Cloud Function
+    // (Admin SDK bypasses rules), so clients can never create or edit one.
     match /assessment_ai_summaries/{summaryId} {
-      allow read: if isFacilitatorOrAdmin();
-      allow create, update: if isFacilitatorOrAdmin()
-        && request.resource.data.attemptId is string
-        && request.resource.data.summary is string;
+      allow read: if isSuperAdmin()
+        || isAssignedFacilitator(get(/databases/$(database)/documents/assessment_attempts/$(summaryId)).data.studentId);
+      allow write: if false;
+    }
+
+    // ─── Assessment attempt-limit overrides ────────────────────
+    // Document id: {assessmentId}_{studentId}. Only an active super admin may
+    // create, change or remove one; facilitators and students are read-only
+    // (students read their own).
+    match /assessment_overrides/{overrideId} {
+      allow read: if canReadStudent(resource.data.studentId)
+        || (isStudent() && resource.data.studentId == request.auth.uid);
+      allow create, update: if isSuperAdmin() && validAttemptOverride(overrideId, request.resource.data);
       allow delete: if isSuperAdmin();
+    }
+
+    // Exactly the fields the mobile app reads, with a 1-10 whole-number cap,
+    // a non-blank reason, the writer's own uid and a server timestamp.
+    function validAttemptOverride(overrideId, data) {
+      return data.keys().hasOnly(['assessmentId', 'studentId', 'maxAttemptsOverride', 'grantedBy', 'grantedAt', 'reason'])
+        && data.keys().hasAll(['assessmentId', 'studentId', 'maxAttemptsOverride', 'grantedBy', 'grantedAt', 'reason'])
+        && data.assessmentId is string
+        && data.studentId is string
+        && overrideId == data.assessmentId + '_' + data.studentId
+        && data.maxAttemptsOverride is int
+        && data.maxAttemptsOverride >= 1
+        && data.maxAttemptsOverride <= 10
+        && data.grantedBy == request.auth.uid
+        && data.grantedAt == request.time
+        && data.reason is string
+        && data.reason.size() <= 500
+        && data.reason.matches('(?s).*\\S.*')
+        && get(/databases/$(database)/documents/users/$(data.studentId)).data.role == 'student';
+    }
+
+    // Limit check used by assessment_attempts create (see below).
+    function attemptWithinLimit(attemptId, data) {
+      return data.assessmentId is string
+        && data.studentId is string
+        && data.attemptNumber is int
+        && data.attemptNumber >= 1
+        && attemptId == data.assessmentId + '_' + data.studentId + '_' + string(data.attemptNumber)
+        && data.attemptNumber <= effectiveMaxAttempts(data.assessmentId, data.studentId)
+        && (data.attemptNumber == 1
+          || get(/databases/$(database)/documents/assessment_attempts/$(data.assessmentId + '_' + data.studentId + '_' + string(data.attemptNumber - 1)))
+              .data.status in ['submitted', 'graded']);
+    }
+
+    function effectiveMaxAttempts(assessmentId, studentId) {
+      return exists(/databases/$(database)/documents/assessment_overrides/$(assessmentId + '_' + studentId))
+          && get(/databases/$(database)/documents/assessment_overrides/$(assessmentId + '_' + studentId)).data.maxAttemptsOverride is int
+          && get(/databases/$(database)/documents/assessment_overrides/$(assessmentId + '_' + studentId)).data.maxAttemptsOverride > 0
+        ? get(/databases/$(database)/documents/assessment_overrides/$(assessmentId + '_' + studentId)).data.maxAttemptsOverride
+        : get(/databases/$(database)/documents/assessments/$(assessmentId)).data.maxAttempts;
     }
 
     // ─── Assessment Attempts (Phase 3B) ────────────────────────
     match /assessment_attempts/{attemptId} {
-      allow read: if isFacilitatorOrAdmin()
+      allow read: if canReadStudent(resource.data.studentId)
         || (isStudent() && resource.data.studentId == request.auth.uid);
+      // Server-side attempt limit. The id must be {assessmentId}_{studentId}_{n} with
+      // attemptNumber == n, n must be 1 or follow a submitted/graded attempt n-1, and
+      // n may not exceed the effective limit: the student's override when one exists
+      // (> 0), otherwise the assessment's maxAttempts. In-progress attempts are
+      // resumed with reads/updates, so they never hit this create rule again.
       allow create: if isStudent()
         && request.resource.data.studentId == request.auth.uid
-        && request.resource.data.status == 'in_progress';
-      allow update: if isFacilitatorOrAdmin()
-        || (isStudent()
+        && request.resource.data.status == 'in_progress'
+        && request.resource.data.keys().hasOnly(['id', 'assessmentId', 'studentId', 'campus', 'answers', 'status', 'startedAt', 'createdAt', 'updatedAt', 'attemptNumber'])
+        && attemptWithinLimit(attemptId, request.resource.data);
+      allow update: if isSuperAdmin()
+        || (studentIdentityUnchanged() && isAssignedFacilitator(resource.data.studentId))
+        || (studentIdentityUnchanged() && isStudent()
           && resource.data.studentId == request.auth.uid
           && resource.data.status == 'in_progress'
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['score', 'feedback'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'status', 'submittedAt', 'updatedAt'])
           && (request.resource.data.status == 'in_progress' || request.resource.data.status == 'submitted'));
-      allow delete: if isFacilitatorOrAdmin();
+      allow delete: if canReadStudent(resource.data.studentId);
     }
-
-    // ─── Student Gardens (gamified assessment rewards) ─────────
+    // Restore only the active student owner's existing Garden read.
     match /student_gardens/{studentId} {
-      allow read: if isOwner(studentId) || isFacilitatorOrAdmin();
-      allow create: if isStudent()
-        && isOwner(studentId)
-        && request.resource.data.studentId == studentId
-        && request.resource.data.level == 1
-        && request.resource.data.xp == 0
-        && request.resource.data.seeds == 0;
-      allow update: if isStudent()
-        && isOwner(studentId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentId']);
-      allow delete: if isSuperAdmin();
+      allow get: if isStudent() && isOwner(studentId)
+        && (resource == null || resource.data.studentId == studentId);
+      allow list, create, update, delete: if false;
     }
 
-    // ─── AI Assistant daily usage counter (self-owner, mirrors student_gardens) ─
-    match /assistant_usage/{studentId} {
-      allow read: if isOwner(studentId) || isFacilitatorOrAdmin();
-      allow create: if isStudent()
-        && isOwner(studentId)
-        && request.resource.data.studentId == studentId
-        && request.resource.data.count >= 0;
-      allow update: if isStudent()
-        && isOwner(studentId)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentId']);
-      allow delete: if isSuperAdmin();
+    // Aggregate analytics are server-written and super-admin read only.
+    // No analytics collection accepts client writes.
+    match /analytics/{document=**} {
+      allow read: if isSuperAdmin();
+      allow create, update, delete: if false;
     }
 
-    // ─── Forest tree notes (self-owner, mirrors assistant_usage) ─
-    // One doc per attempt (id == attemptId). Create requires matching studentId
-    // + attemptId; update cannot change studentId/attemptId (the doc key).
-    match /forest_notes/{attemptId} {
-      allow read: if isStudent() && resource.data.studentId == request.auth.uid
-        || isFacilitatorOrAdmin();
-      allow create: if isStudent()
-        && request.resource.data.studentId == request.auth.uid
-        && request.resource.data.attemptId == attemptId;
-      allow update: if isStudent()
-        && resource.data.studentId == request.auth.uid
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentId', 'attemptId']);
-      allow delete: if isSuperAdmin();
-    }
   }
 }

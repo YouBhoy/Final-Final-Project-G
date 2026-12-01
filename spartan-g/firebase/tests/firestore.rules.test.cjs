@@ -7,7 +7,7 @@ const {
   assertSucceeds,
   initializeTestEnvironment,
 } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc } = require('firebase/firestore');
+const { doc, getDoc, serverTimestamp, setDoc, updateDoc } = require('firebase/firestore');
 
 const projectId = 'demo-spartan-g-rules';
 let testEnv;
@@ -48,8 +48,13 @@ test('normal student signup creates an active profile with matching UID', async 
   await assertSucceeds(
     setDoc(doc(studentDb, 'users', 'student-a'), {
       uid: 'student-a',
+      email: 'student@example.test',
+      displayName: 'Student A',
       role: 'student',
+      campus: 'Lipa',
       isActive: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     }),
   );
 });
@@ -118,7 +123,7 @@ test('profile UID must match the user document path', async () => {
   );
 });
 
-test('students cannot change their role or active status', async () => {
+test('students can only update updatedAt under main rules', async () => {
   await seedUsers([{ uid: 'student-a', role: 'student' }]);
   const studentDb = testEnv.authenticatedContext('student-a').firestore();
   const ownUser = doc(studentDb, 'users', 'student-a');
@@ -126,7 +131,8 @@ test('students cannot change their role or active status', async () => {
   await assertFails(updateDoc(ownUser, { role: 'facilitator' }));
   await assertFails(updateDoc(ownUser, { role: 'super_admin' }));
   await assertFails(updateDoc(ownUser, { isActive: false }));
-  await assertSucceeds(updateDoc(ownUser, { displayName: 'Student A' }));
+  await assertFails(updateDoc(ownUser, { displayName: 'Student A' }));
+  await assertSucceeds(updateDoc(ownUser, { updatedAt: serverTimestamp() }));
 });
 
 test('student cannot change own role through privileged self-creation', async () => {
