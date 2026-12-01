@@ -33,6 +33,7 @@ import type { Timestamp } from 'firebase/firestore';
 import { lightColors, palette } from '@spartan-g/shared-ui';
 import { Feather } from '@expo/vector-icons';
 import { AssessmentOverviewCard } from './AssessmentOverviewCard';
+import { V1_FEATURES } from '../../config/v1-features';
 import { assessmentDisplay, assessmentDate } from './assessment-overview';
 import { FacilitatorHeader, PortalBackground, AcademicArt, PortalCard, portalStyles } from './FacilitatorPageDesign';
 
@@ -157,7 +158,7 @@ function ScoreCard({ title, score, maxScore, severity, isCritical, subRows }: Sc
 
 // ─── AI Summary Card Component ────────────────────────────────
 
-const geminiKeyPresent = isSummaryAiAvailable();
+const geminiKeyPresent = V1_FEATURES.aiSummaries && isSummaryAiAvailable();
 
 function AiSummaryCard({ attempt, scores, assessmentTitle }: { attempt: AssessmentAttemptDocument & { id: string }; scores: AiSummaryScores; assessmentTitle?: string | null }) {
   const { summary, isLoading, hasError, errorMessage, riskUnavailable, loadSummary } = useAiSummary(attempt, scores);
@@ -512,7 +513,7 @@ export function StudentDetailScreen({ route, navigation }: Props) {
   }, [attemptCount]);
 
   const handleSave = useCallback(async () => {
-    if (!session || session.role !== 'super_admin' || dataOwner !== session || loadedContext !== context || !settingsAvailable) {
+    if (!V1_FEATURES.mobileOverrideEditor || !session || session.role !== 'super_admin' || dataOwner !== session || loadedContext !== context || !settingsAvailable) {
       Alert.alert('Read-only', 'Attempt-limit changes require an authorized administrator and verified settings.'); return;
     }
 
@@ -599,7 +600,7 @@ export function StudentDetailScreen({ route, navigation }: Props) {
         <Text style={styles.sectionTitle}>Adjust Attempts</Text>
       </View>
 
-      {settingsAvailable && session.role === 'super_admin' ? <>
+      {settingsAvailable && session.role === 'super_admin' && V1_FEATURES.mobileOverrideEditor ? <>
       {/* Current stats card */}
       <View style={styles.statsCard}>
         <View style={styles.statRow}>
@@ -704,7 +705,7 @@ export function StudentDetailScreen({ route, navigation }: Props) {
         </Text>
       </View>
 
-      </> : <View style={styles.infoCard}><Text style={styles.infoText}>{settingsWarning || 'Attempt-limit changes are administrator-only. Student assessment history is available below.'}</Text></View>}
+      </> : <View style={styles.infoCard}><Text style={styles.infoText}>{settingsWarning || (V1_FEATURES.mobileOverrideEditor ? 'Attempt-limit changes are administrator-only. Student assessment history is available below.' : 'Attempt-limit editing is unavailable in this mobile version. Student assessment history remains available below.')}</Text></View>}
 
       {/* ════════════════════════════════════════════════════════ */}
       </PortalCard>

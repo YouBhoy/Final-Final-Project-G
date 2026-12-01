@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { geminiService, isSummaryAiAvailable, isSummaryRiskAvailable, useAuthStore } from '@spartan-g/shared-services';
 import type { AssessmentAttemptDocument } from '@spartan-g/shared-types';
 import type { AssessmentScores } from '../../../../../packages/shared-services/src/services/firebase-ai-contracts';
+import { V1_FEATURES } from '../../config/v1-features';
 
 /** AI-card loading only; original assessment calculations and screen layout stay in their callers. */
 export function useAiSummary(attempt: AssessmentAttemptDocument & { id: string }, scores: AssessmentScores) {
@@ -10,7 +11,7 @@ export function useAiSummary(attempt: AssessmentAttemptDocument & { id: string }
   if (sessionIdentity.current.value !== session) {
     sessionIdentity.current = { value: session, epoch: sessionIdentity.current.epoch + 1 };
   }
-  const riskAvailable = isSummaryRiskAvailable(attempt), enabled = isSummaryAiAvailable();
+  const riskAvailable = isSummaryRiskAvailable(attempt), enabled = V1_FEATURES.aiSummaries && isSummaryAiAvailable();
   const boundScores = useMemo(() => ({ ...scores }), [scores.phqScore, scores.phqSeverity, scores.gadScore, scores.gadSeverity,
     scores.dassDepressionScore, scores.dassDepressionSeverity, scores.dassAnxietyScore, scores.dassAnxietySeverity,
     scores.dassStressScore, scores.dassStressSeverity, scores.overallRiskLevel, scores.overallRiskScore]);
@@ -18,7 +19,7 @@ export function useAiSummary(attempt: AssessmentAttemptDocument & { id: string }
   const epoch = useRef(0), visibleContext = useRef(context);
   visibleContext.current = context;
   const [state, setState] = useState<{ context: string; summary: string | null; isLoading: boolean; hasError: boolean;
-    errorMessage: string | null; riskUnavailable: boolean }>({ context, summary: null, isLoading: true, hasError: false, errorMessage: null, riskUnavailable: !riskAvailable });
+    errorMessage: string | null; riskUnavailable: boolean }>({ context, summary: null, isLoading: enabled && riskAvailable && !!uid, hasError: false, errorMessage: null, riskUnavailable: !riskAvailable });
   const loadSummary = useCallback(async (skipCache = false) => {
     const version = ++epoch.current, current = () => epoch.current === version && visibleContext.current === context;
     const base = { context, summary: null, isLoading: false, hasError: false, errorMessage: null, riskUnavailable: !riskAvailable };

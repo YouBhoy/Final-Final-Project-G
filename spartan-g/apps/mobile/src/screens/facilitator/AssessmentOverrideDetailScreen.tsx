@@ -14,6 +14,7 @@ import type { FacilitatorMobileStackParamList } from '@spartan-g/shared-types';
 import { useAuthStore, assessmentService, assessmentOverrideService } from '@spartan-g/shared-services';
 import { lightColors, palette } from '@spartan-g/shared-ui';
 import { Feather } from '@expo/vector-icons';
+import { V1_FEATURES } from '../../config/v1-features';
 
 type Props = NativeStackScreenProps<FacilitatorMobileStackParamList, 'AssessmentOverrideDetail'>;
 
@@ -95,7 +96,14 @@ export function AssessmentOverrideDetailScreen({ route, navigation }: Props) {
   }, [attemptCount]);
 
   const handleSave = useCallback(async () => {
-    if (!session) return;
+    if (!V1_FEATURES.mobileOverrideEditor) {
+      Alert.alert('Unavailable', 'Attempt-limit editing is unavailable in this mobile version.');
+      return;
+    }
+    if (!session || session.role !== 'super_admin') {
+      Alert.alert('Read-only', 'Attempt-limit changes require an authorized administrator.');
+      return;
+    }
 
     // Validate: override must be at least the number of attempts already used
     if (overrideValue < attemptCount) {
@@ -196,6 +204,8 @@ export function AssessmentOverrideDetailScreen({ route, navigation }: Props) {
         )}
       </View>
 
+      {V1_FEATURES.mobileOverrideEditor && session?.role === 'super_admin' ? (
+        <>
       {/* Stepper card */}
       <View style={styles.stepperCard}>
         <Text style={styles.stepperTitle}>Allowed Attempts</Text>
@@ -277,6 +287,13 @@ export function AssessmentOverrideDetailScreen({ route, navigation }: Props) {
           Changes take effect immediately. Students will be able to retry up to the new limit.
         </Text>
       </View>
+        </>
+      ) : (
+        <View style={styles.infoCard}>
+          <Feather name="info" size={16} color={lightColors.info} />
+          <Text style={styles.infoText}>Attempt-limit editing is unavailable in this mobile version.</Text>
+        </View>
+      )}
     </ScrollView>
   );
 }

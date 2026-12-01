@@ -13,6 +13,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { FacilitatorMobileStackParamList } from '@spartan-g/shared-types';
 import { useAuthStore, facilitatorStudentsService, facilitatorStudentsErrorMessage, isSummaryAiAvailable, SUMMARY_RISK_UNAVAILABLE_MESSAGE } from '@spartan-g/shared-services';
 import { AssessmentOverviewCard } from './AssessmentOverviewCard';
+import { V1_FEATURES } from '../../config/v1-features';
 import { assessmentDisplay, assessmentDate } from './assessment-overview';
 import {
   calculatePHQ9Score,
@@ -172,7 +173,7 @@ function ScoreCard({ title, score, maxScore, severity, isCritical, subRows }: Sc
 
 // ─── AI Summary Card Component ────────────────────────────────
 
-const geminiKeyPresent = isSummaryAiAvailable();
+const geminiKeyPresent = V1_FEATURES.aiSummaries && isSummaryAiAvailable();
 
 function AiSummaryCard({ attempt, scores, assessmentTitle }: { attempt: AssessmentAttemptDocument & { id: string }; scores: AiSummaryScores; assessmentTitle?: string | null }) {
   const { summary, isLoading, hasError, errorMessage, riskUnavailable, loadSummary } = useAiSummary(attempt, scores);
