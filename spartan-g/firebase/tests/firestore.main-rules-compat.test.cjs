@@ -104,6 +104,139 @@ function loadAssessmentResponseRepository() {
 
 const assessmentResponseRepository = loadAssessmentResponseRepository();
 
+function loadBookingWindowModule() {
+  const filename = path.join(repositoryRoot, 'packages/shared-types/src/utils/booking-window.ts');
+  const source = fsSync.readFileSync(filename, 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+    },
+  }).outputText;
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = Module._nodeModulePaths(path.dirname(filename));
+  loaded._compile(compiled, filename);
+  return loaded.exports;
+}
+
+const bookingWindow = loadBookingWindowModule();
+
+function loadAppointmentBookingClient() {
+  const filename = path.join(repositoryRoot, 'packages/shared-services/src/services/appointment-booking.client.ts');
+  const source = fsSync.readFileSync(filename, 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+    },
+  }).outputText;
+  const originalLoad = Module._load;
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = Module._nodeModulePaths(path.dirname(filename));
+  Module._load = function (request, parent, isMain) {
+    if (parent && parent.filename === filename) {
+      if (request === '@spartan-g/shared-types') return bookingWindow;
+      if (request === '../firebase/app') return { getFirebaseApp: () => null };
+      if (request === '../firebase/firestore') return { getFirestoreDb: () => null };
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    loaded._compile(compiled, filename);
+  } finally {
+    Module._load = originalLoad;
+  }
+  return loaded.exports;
+}
+
+const { bookAppointmentClient, acceptAppointmentClient } = loadAppointmentBookingClient();
+
+function loadAppointmentServiceAndRepository() {
+  const firestoreSdk = require('firebase/firestore');
+  const firestoreAdapter = { ...firestoreSdk, getFirestoreDb: () => repositoryDb };
+  class PermissionError extends Error {
+    constructor() {
+      super('You do not have permission to perform this action');
+      this.name = 'PermissionError';
+    }
+  }
+  class RepositoryError extends Error {}
+  const permissions = {
+    BOOK_APPOINTMENTS: 'book_appointments',
+    MANAGE_APPOINTMENTS: 'manage_appointments',
+  };
+  const sharedTypes = {
+    COLLECTIONS: { APPOINTMENTS: 'appointments', NOTIFICATIONS: 'notifications' },
+    PERMISSIONS: permissions,
+    PermissionError,
+    RepositoryError,
+    hasPermission(role, permission) {
+      if (permission === permissions.BOOK_APPOINTMENTS) return role === 'student' || role === 'super_admin';
+      if (permission === permissions.MANAGE_APPOINTMENTS) return role === 'facilitator' || role === 'super_admin';
+      return false;
+    },
+    isSameWeek: () => true,
+    startOfWeek: (date) => date,
+  };
+  function loadModule(filename, dependencies) {
+    const source = fsSync.readFileSync(filename, 'utf8');
+    const compiled = ts.transpileModule(source, {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2020,
+      },
+    }).outputText;
+    const originalLoad = Module._load;
+    const loaded = new Module(filename, module);
+    loaded.filename = filename;
+    loaded.paths = Module._nodeModulePaths(path.dirname(filename));
+    Module._load = function (request, parent, isMain) {
+      if (parent && parent.filename === filename && Object.hasOwn(dependencies, request)) {
+        return dependencies[request];
+      }
+      return originalLoad.call(this, request, parent, isMain);
+    };
+    try {
+      loaded._compile(compiled, filename);
+    } finally {
+      Module._load = originalLoad;
+    }
+    return loaded.exports;
+  }
+
+  const baseFilename = path.join(repositoryRoot, 'packages/shared-services/src/repositories/base.repository.ts');
+  const baseRepository = loadModule(baseFilename, {
+    '@spartan-g/shared-types': sharedTypes,
+    '../firebase/firestore': firestoreAdapter,
+  });
+  const repositoryFilename = path.join(repositoryRoot, 'packages/shared-services/src/repositories/appointment.repository.ts');
+  const repository = loadModule(repositoryFilename, {
+    '@spartan-g/shared-types': sharedTypes,
+    '../firebase/firestore': firestoreAdapter,
+    './base.repository': baseRepository,
+  });
+  const serviceFilename = path.join(repositoryRoot, 'packages/shared-services/src/services/appointment.service.ts');
+  const service = loadModule(serviceFilename, {
+    '@spartan-g/shared-types': sharedTypes,
+    '../firebase/firestore': firestoreAdapter,
+    '../repositories/appointment.repository': repository,
+    '../repositories/work-hours.repository': { workHoursRepository: {} },
+    '../repositories/notification.repository': { notificationRepository: {} },
+    './appointment-booking.client': {
+      bookAppointmentClient: (input) => bookAppointmentClient(input, repositoryDb, input.studentId),
+      acceptAppointmentClient: (appointmentId) => acceptAppointmentClient(appointmentId, repositoryDb, repositoryUid),
+    },
+  });
+  return {
+    appointmentRepository: repository.appointmentRepository,
+    appointmentService: service.appointmentService,
+  };
+}
+
+const { appointmentRepository, appointmentService } = loadAppointmentServiceAndRepository();
+
 before(async () => {
   const rulesPath = process.env.FIRESTORE_RULES_PATH;
   if (!rulesPath) {
@@ -133,9 +266,51 @@ async function seed(data) {
   });
 }
 
-function futureSlot() {
-  const slotMs = Math.ceil((Date.now() + 60 * 60 * 1000) / 1_800_000) * 1_800_000;
+function futureSlot(offsetMs = 60 * 60 * 1000) {
+  const slotMs = Math.ceil((Date.now() + offsetMs) / 1_800_000) * 1_800_000;
   return Timestamp.fromMillis(slotMs);
+}
+
+function activeAppointmentFixture({
+  appointmentId = 'appointment-a',
+  studentId = 'student-a',
+  facilitatorId = 'facilitator-a',
+  status = 'requested',
+  scheduledAt = futureSlot(),
+} = {}) {
+  const firstSlot = Math.floor(scheduledAt.toMillis() / 1_800_000);
+  const reservations = [
+    { id: `f_${facilitatorId}_${firstSlot}`, kind: 'f', participantId: facilitatorId, slot: firstSlot },
+    { id: `f_${facilitatorId}_${firstSlot + 1}`, kind: 'f', participantId: facilitatorId, slot: firstSlot + 1 },
+    { id: `s_${studentId}_${firstSlot}`, kind: 's', participantId: studentId, slot: firstSlot },
+    { id: `s_${studentId}_${firstSlot + 1}`, kind: 's', participantId: studentId, slot: firstSlot + 1 },
+  ];
+  return [
+    ['users', studentId, { uid: studentId, role: 'student', isActive: true, campus: 'Lipa' }],
+    ['users', facilitatorId, { uid: facilitatorId, role: 'facilitator', isActive: true }],
+    ['appointment_booking_config', 'spark', { version: 1, availabilityVersion: 1 }],
+    ['appointments', appointmentId, {
+      studentId,
+      facilitatorId,
+      scheduledAt,
+      durationMinutes: 60,
+      status,
+      notifyBeforeMinutes: 30,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    }],
+    ['appointment_availability', appointmentId, {
+      facilitatorId,
+      scheduledAt,
+      durationMinutes: 60,
+      status,
+    }],
+    ...reservations.map(({ id, ...reservation }) => [
+      'appointment_reservations',
+      id,
+      { ...reservation, appointmentId },
+    ]),
+  ];
 }
 
 test('mobile signup writes the accepted student and initial profile shapes', async () => {
@@ -379,82 +554,259 @@ test('student and assigned facilitator response queries are scoped to one studen
   await assertFails(assessmentResponseRepository.getByAssessmentForFacilitator('assessment-a', 'student-a'));
 });
 
-test('mobile appointment request overlap check and legacy booking write', async () => {
+test('two students competing for the same appointment slot yield exactly one booking', async () => {
   await seed([
     ['users', 'student-a', { uid: 'student-a', role: 'student', isActive: true, campus: 'Lipa' }],
     ['users', 'student-b', { uid: 'student-b', role: 'student', isActive: true, campus: 'Lipa' }],
     ['users', 'facilitator-a', { uid: 'facilitator-a', role: 'facilitator', isActive: true }],
     ['appointment_booking_config', 'spark', { version: 1, availabilityVersion: 1 }],
-    ['appointments', 'existing-appointment', {
-      studentId: 'student-b',
-      facilitatorId: 'facilitator-a',
-      scheduledAt: futureSlot(),
-      durationMinutes: 60,
-      status: 'requested',
-      notifyBeforeMinutes: 30,
-      createdAt: Timestamp.now(),
-      updatedAt: Timestamp.now(),
-    }],
   ]);
-  const studentDb = testEnv.authenticatedContext('student-a').firestore();
-
-  await assertFails(getDocs(query(
-    collection(studentDb, 'appointments'),
-    where('facilitatorId', '==', 'facilitator-a'),
-    where('status', 'in', ['requested', 'accepted']),
-  )));
-  await assertFails(setDoc(doc(studentDb, 'appointments', 'mobile-request'), {
-    studentId: 'student-a',
-    facilitatorId: 'facilitator-a',
-    scheduledAt: futureSlot(),
-    durationMinutes: 60,
-    status: 'requested',
-    notifyBeforeMinutes: 30,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }));
+  const scheduledAt = futureSlot().toDate();
+  const studentADb = testEnv.authenticatedContext('student-a').firestore();
+  const studentBDb = testEnv.authenticatedContext('student-b').firestore();
+  const results = await Promise.allSettled([
+    bookAppointmentClient({ studentId: 'student-a', facilitatorId: 'facilitator-a', scheduledAt, durationMinutes: 60 }, studentADb, 'student-a'),
+    bookAppointmentClient({ studentId: 'student-b', facilitatorId: 'facilitator-a', scheduledAt, durationMinutes: 60 }, studentBDb, 'student-b'),
+  ]);
+  const successes = results.filter((result) => result.status === 'fulfilled');
+  const failures = results.filter((result) => result.status === 'rejected');
+  assert.equal(successes.length, 1);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0].reason.message, /time may already be booked/i);
 });
 
-test('facilitator acceptance transaction uses a link shape main rules reject', async () => {
+test("a student can read their appointment but not another student's appointment", async () => {
   await seed([
     ['users', 'student-a', { uid: 'student-a', role: 'student', isActive: true }],
-    ['users', 'facilitator-a', { uid: 'facilitator-a', role: 'facilitator', isActive: true }],
-    ['appointment_booking_config', 'spark', { version: 1, availabilityVersion: 0 }],
+    ['users', 'student-b', { uid: 'student-b', role: 'student', isActive: true }],
     ['appointments', 'appointment-a', {
       studentId: 'student-a',
       facilitatorId: 'facilitator-a',
       scheduledAt: futureSlot(),
       durationMinutes: 60,
       status: 'requested',
-      notifyBeforeMinutes: 30,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
     }],
   ]);
-  const facilitatorDb = testEnv.authenticatedContext('facilitator-a').firestore();
-  const appointmentRef = doc(facilitatorDb, 'appointments', 'appointment-a');
-  const linkRef = doc(facilitatorDb, 'facilitator_student_links', 'facilitator-a_student-a');
+  const studentADb = testEnv.authenticatedContext('student-a').firestore();
+  const studentBDb = testEnv.authenticatedContext('student-b').firestore();
+  await assertSucceeds(getDoc(doc(studentADb, 'appointments', 'appointment-a')));
+  await assertFails(getDoc(doc(studentBDb, 'appointments', 'appointment-a')));
+});
 
-  await assertFails(runTransaction(facilitatorDb, async (transaction) => {
-    const appointment = await transaction.get(appointmentRef);
-    const link = await transaction.get(linkRef);
-    assert.equal(appointment.data().status, 'requested');
-    assert.equal(link.exists(), false);
-    transaction.update(appointmentRef, {
-      status: 'accepted',
-      acceptedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    transaction.set(linkRef, {
-      facilitatorId: 'facilitator-a',
+test('a reschedule keeps the appointment ID and atomically moves its reserved slot', async () => {
+  const oldScheduledAt = futureSlot().toDate();
+  const newScheduledAt = futureSlot(3 * 60 * 60 * 1000).toDate();
+  const oldFirstSlot = Math.floor(oldScheduledAt.getTime() / 1_800_000);
+  const oldReservations = [
+    { id: `f_facilitator-a_${oldFirstSlot}`, kind: 'f', participantId: 'facilitator-a', slot: oldFirstSlot },
+    { id: `f_facilitator-a_${oldFirstSlot + 1}`, kind: 'f', participantId: 'facilitator-a', slot: oldFirstSlot + 1 },
+    { id: `s_student-a_${oldFirstSlot}`, kind: 's', participantId: 'student-a', slot: oldFirstSlot },
+    { id: `s_student-a_${oldFirstSlot + 1}`, kind: 's', participantId: 'student-a', slot: oldFirstSlot + 1 },
+  ];
+  await seed([
+    ['users', 'student-a', { uid: 'student-a', role: 'student', isActive: true }],
+    ['users', 'facilitator-a', { uid: 'facilitator-a', role: 'facilitator', isActive: true }],
+    ['appointment_booking_config', 'spark', { version: 1, availabilityVersion: 1 }],
+    ['appointments', 'appointment-a', {
       studentId: 'student-a',
-      status: 'accepted',
-      requestedAt: serverTimestamp(),
-      respondedAt: serverTimestamp(),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  }));
+      facilitatorId: 'facilitator-a',
+      scheduledAt: Timestamp.fromDate(oldScheduledAt),
+      durationMinutes: 60,
+      status: 'reschedule_requested',
+      rescheduleReason: 'Please choose another time.',
+      rescheduleRequestedAt: Timestamp.now(),
+      notifyBeforeMinutes: 30,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    }],
+    ['appointment_availability', 'appointment-a', {
+      facilitatorId: 'facilitator-a',
+      scheduledAt: Timestamp.fromDate(oldScheduledAt),
+      durationMinutes: 60,
+      status: 'reschedule_requested',
+    }],
+    ...oldReservations.map(({ id, ...reservation }) => [
+      'appointment_reservations',
+      id,
+      { ...reservation, appointmentId: 'appointment-a' },
+    ]),
+  ]);
+  const studentDb = testEnv.authenticatedContext('student-a').firestore();
+
+  await assertSucceeds(bookAppointmentClient({
+    appointmentId: 'appointment-a',
+    studentId: 'student-a',
+    scheduledAt: newScheduledAt,
+    durationMinutes: 60,
+  }, studentDb, 'student-a'));
+  const updated = await assertSucceeds(getDoc(doc(studentDb, 'appointments', 'appointment-a')));
+  assert.equal(updated.data().status, 'requested');
+  assert.equal(updated.data().scheduledAt.toMillis(), newScheduledAt.getTime());
+  const projection = await assertSucceeds(getDoc(doc(studentDb, 'appointment_availability', 'appointment-a')));
+  assert.equal(projection.data().scheduledAt.toMillis(), newScheduledAt.getTime());
+});
+
+test('facilitator acceptance atomically updates the appointment, link, projection, and conversation', async () => {
+  const scheduledAt = futureSlot();
+  await seed([
+    ['users', 'student-a', { uid: 'student-a', role: 'student', isActive: true }],
+    ['users', 'facilitator-a', { uid: 'facilitator-a', role: 'facilitator', isActive: true }],
+    ['appointment_booking_config', 'spark', { version: 1, availabilityVersion: 1 }],
+    ['appointments', 'appointment-a', {
+      studentId: 'student-a',
+      facilitatorId: 'facilitator-a',
+      scheduledAt,
+      durationMinutes: 60,
+      status: 'requested',
+      notifyBeforeMinutes: 30,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    }],
+    ['appointment_availability', 'appointment-a', {
+      facilitatorId: 'facilitator-a',
+      scheduledAt,
+      durationMinutes: 60,
+      status: 'requested',
+    }],
+  ]);
+  const facilitatorDb = testEnv.authenticatedContext('facilitator-a').firestore();
+
+  await assertSucceeds(acceptAppointmentClient('appointment-a', facilitatorDb, 'facilitator-a'));
+  const appointment = await assertSucceeds(getDoc(doc(facilitatorDb, 'appointments', 'appointment-a')));
+  assert.equal(appointment.data().status, 'accepted');
+  const projection = await assertSucceeds(getDoc(doc(facilitatorDb, 'appointment_availability', 'appointment-a')));
+  assert.equal(projection.data().status, 'accepted');
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    const link = await getDoc(doc(adminDb, 'facilitator_student_links', 'facilitator-a_student-a'));
+    const conversation = await getDoc(doc(adminDb, 'conversations', 'facilitator-a_student-a'));
+    assert.equal(link.data().status, 'accepted');
+    assert.equal(link.data().appointmentId, 'appointment-a');
+    assert.deepEqual(conversation.data().participantIds, ['facilitator-a', 'student-a']);
+    assert.equal(conversation.data().unreadCount && Object.keys(conversation.data().unreadCount).length, 0);
+  });
+});
+
+test('student cancellation of a requested appointment updates the projection through the service', async () => {
+  const scheduledAt = futureSlot();
+  await seed(activeAppointmentFixture({ scheduledAt }));
+  const studentDb = testEnv.authenticatedContext('student-a').firestore();
+  repositoryDb = studentDb;
+
+  await assertSucceeds(appointmentService.cancelAppointment('appointment-a', 'student', 'student-a'));
+  const appointment = await assertSucceeds(getDoc(doc(studentDb, 'appointments', 'appointment-a')));
+  const projection = await assertSucceeds(getDoc(doc(studentDb, 'appointment_availability', 'appointment-a')));
+  assert.equal(appointment.data().status, 'cancelled');
+  assert.equal(projection.data().status, 'cancelled');
+});
+
+test('student cannot cancel an accepted appointment and receives the counselor-contact message', async () => {
+  const scheduledAt = futureSlot();
+  await seed(activeAppointmentFixture({ status: 'accepted', scheduledAt }));
+  const studentDb = testEnv.authenticatedContext('student-a').firestore();
+  repositoryDb = studentDb;
+
+  await assert.rejects(
+    appointmentService.cancelAppointment('appointment-a', 'student', 'student-a'),
+    /To cancel an accepted appointment, please contact your counselor\./,
+  );
+  await assert.rejects(
+    appointmentRepository.update('appointment-a', { status: 'cancelled', cancellationReason: 'Student requested cancellation' }),
+    (error) => error.code === 'permission-denied',
+  );
+  const appointment = await assertSucceeds(getDoc(doc(studentDb, 'appointments', 'appointment-a')));
+  assert.equal(appointment.data().status, 'accepted');
+});
+
+test('facilitator decline cancels a requested appointment through the service', async () => {
+  const scheduledAt = futureSlot();
+  await seed(activeAppointmentFixture({ scheduledAt }));
+  const facilitatorDb = testEnv.authenticatedContext('facilitator-a').firestore();
+  repositoryDb = facilitatorDb;
+
+  await assertSucceeds(appointmentService.cancelAppointment(
+    'appointment-a',
+    'facilitator',
+    'facilitator-a',
+    'Declined by facilitator',
+  ));
+  const appointment = await assertSucceeds(getDoc(doc(facilitatorDb, 'appointments', 'appointment-a')));
+  const projection = await assertSucceeds(getDoc(doc(facilitatorDb, 'appointment_availability', 'appointment-a')));
+  assert.equal(appointment.data().status, 'cancelled');
+  assert.equal(appointment.data().cancellationReason, 'Declined by facilitator');
+  assert.equal(projection.data().status, 'cancelled');
+});
+
+test('facilitator can request a reschedule through the service and projection update', async () => {
+  const scheduledAt = futureSlot();
+  await seed(activeAppointmentFixture({ scheduledAt }));
+  const facilitatorDb = testEnv.authenticatedContext('facilitator-a').firestore();
+  repositoryDb = facilitatorDb;
+
+  await assertSucceeds(appointmentService.requestReschedule(
+    'appointment-a',
+    'facilitator-a',
+    'Schedule conflict',
+    'facilitator',
+  ));
+  const appointment = await assertSucceeds(getDoc(doc(facilitatorDb, 'appointments', 'appointment-a')));
+  const projection = await assertSucceeds(getDoc(doc(facilitatorDb, 'appointment_availability', 'appointment-a')));
+  assert.equal(appointment.data().status, 'reschedule_requested');
+  assert.equal(appointment.data().rescheduleReason, 'Schedule conflict');
+  assert.equal(projection.data().status, 'reschedule_requested');
+});
+
+test('facilitator can complete an accepted appointment through the service', async () => {
+  const scheduledAt = futureSlot();
+  await seed(activeAppointmentFixture({ status: 'accepted', scheduledAt }));
+  const facilitatorDb = testEnv.authenticatedContext('facilitator-a').firestore();
+  repositoryDb = facilitatorDb;
+
+  await assertSucceeds(appointmentService.completeAppointment(
+    'appointment-a',
+    'facilitator-a',
+    'Completed',
+    'facilitator',
+  ));
+  const appointment = await assertSucceeds(getDoc(doc(facilitatorDb, 'appointments', 'appointment-a')));
+  const projection = await assertSucceeds(getDoc(doc(facilitatorDb, 'appointment_availability', 'appointment-a')));
+  assert.equal(appointment.data().status, 'completed');
+  assert.equal(appointment.data().outcomeNotes, 'Completed');
+  assert.equal(projection.data().status, 'completed');
+});
+
+test('facilitator can cancel an accepted appointment and another student can rebook its slot', async () => {
+  const scheduledAt = futureSlot();
+  await seed([
+    ...activeAppointmentFixture({ status: 'accepted', scheduledAt }),
+    ['users', 'student-b', { uid: 'student-b', role: 'student', isActive: true, campus: 'Lipa' }],
+  ]);
+  const facilitatorDb = testEnv.authenticatedContext('facilitator-a').firestore();
+  repositoryDb = facilitatorDb;
+
+  await assertSucceeds(appointmentService.cancelAppointment(
+    'appointment-a',
+    'facilitator',
+    'facilitator-a',
+    'Cancelled by facilitator',
+  ));
+  const cancelled = await assertSucceeds(getDoc(doc(facilitatorDb, 'appointments', 'appointment-a')));
+  assert.equal(cancelled.data().status, 'cancelled');
+
+  const studentDb = testEnv.authenticatedContext('student-b').firestore();
+  repositoryDb = studentDb;
+  const newAppointmentId = await appointmentService.requestAppointment({
+    studentId: 'student-b',
+    facilitatorId: 'facilitator-a',
+    scheduledAt: scheduledAt.toDate(),
+    durationMinutes: 60,
+  }, 'student');
+  const rebooked = await assertSucceeds(getDoc(doc(studentDb, 'appointments', newAppointmentId)));
+  assert.equal(rebooked.data().studentId, 'student-b');
+  assert.equal(rebooked.data().scheduledAt.toMillis(), scheduledAt.toMillis());
 });
 
 test('mobile writes to overrides and mobile-only persistence follow main-rule denials', async () => {

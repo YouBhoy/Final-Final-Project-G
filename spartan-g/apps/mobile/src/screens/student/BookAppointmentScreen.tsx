@@ -38,6 +38,8 @@ export function BookAppointmentScreen({ route, navigation }: Props) {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
   const [workHoursForDay, setWorkHoursForDay] = useState<{ startTime: string; endTime: string } | null>(null);
+  const [unavailableTimes, setUnavailableTimes] = useState<Set<string>>(new Set());
+  const [availabilityError, setAvailabilityError] = useState('');
   const [selectedTime, setSelectedTime] = useState('09:00');
   const [notes, setNotes] = useState('');
   const [isBooking, setIsBooking] = useState(false);
@@ -87,6 +89,25 @@ export function BookAppointmentScreen({ route, navigation }: Props) {
     return () => { active = false; };
   }, [facilitatorId, selectedDate, session]);
 
+  useEffect(() => {
+    let active = true;
+    setUnavailableTimes(new Set());
+    setAvailabilityError('');
+    if (!session || !workHoursForDay) return () => { active = false; };
+
+    appointmentService.getAvailableSlots(facilitatorId, selectedDate, session.role)
+      .then((slots) => {
+        if (!active || !mounted.current || useAuthStore.getState().session !== session) return;
+        setUnavailableTimes(new Set(slots.filter((slot) => !slot.available).map((slot) => slot.startTime)));
+      })
+      .catch(() => {
+        if (active && mounted.current && useAuthStore.getState().session === session) {
+          setAvailabilityError('Could not confirm busy times. The booking will still be checked before it is saved.');
+        }
+      });
+    return () => { active = false; };
+  }, [facilitatorId, selectedDate, session, workHoursForDay]);
+
   // Time options restricted to the facilitator's available hours for the day,
   // leaving room for the full 60-minute appointment duration.
   const availableTimeOptions = useMemo(() => {
@@ -95,9 +116,11 @@ export function BookAppointmentScreen({ route, navigation }: Props) {
     const endMin = timeToMinutes(workHoursForDay.endTime);
     return TIME_OPTIONS.filter((o) => {
       const optMin = timeToMinutes(o.value);
-      return optMin >= startMin && optMin + APPOINTMENT_DURATION_MINUTES <= endMin;
+      return optMin >= startMin
+        && optMin + APPOINTMENT_DURATION_MINUTES <= endMin
+        && !unavailableTimes.has(o.value);
     });
-  }, [workHoursForDay]);
+  }, [workHoursForDay, unavailableTimes]);
 
   // Keep the selected time within the available options whenever the day's
   // hours change (e.g. default to the first valid slot of the day).
@@ -154,9 +177,13 @@ export function BookAppointmentScreen({ route, navigation }: Props) {
       if (!mounted.current || useAuthStore.getState().session !== session) return;
       setBookingMessage('Appointment requested successfully! The facilitator will be notified.');
       returnTimer.current = setTimeout(() => { if (mounted.current && useAuthStore.getState().session === session) navigation.goBack(); }, 2000);
-    } catch {
+    } catch (error) {
       bookingFlight.current = false;
-      if (mounted.current && useAuthStore.getState().session === session) setError('Booking was not confirmed. Check your appointments before trying again. Your selected details remain on this screen.');
+      if (mounted.current && useAuthStore.getState().session === session) {
+        setError(error instanceof Error
+          ? error.message
+          : 'Booking was not confirmed. Check your appointments before trying again. Your selected details remain on this screen.');
+      }
     } finally {
       if (mounted.current && useAuthStore.getState().session === session) setIsBooking(false);
     }
@@ -284,6 +311,7 @@ export function BookAppointmentScreen({ route, navigation }: Props) {
             <Text style={styles.timeHint}>
               Make sure your chosen time allows for the full 60-minute appointment within the facilitator's available hours.
             </Text>
+            {availabilityError ? <Text style={styles.timeHint}>{availabilityError}</Text> : null}
           </View>
         )}
       </View>

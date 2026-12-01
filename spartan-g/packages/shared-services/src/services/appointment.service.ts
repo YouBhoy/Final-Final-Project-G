@@ -1,3 +1,4 @@
+import { acceptAppointmentClient, bookAppointmentClient } from './appointment-booking.client';
 import {
   PERMISSIONS,
   Role,
@@ -14,19 +15,10 @@ import {
   getFirestoreDb,
   doc,
   setDoc,
-  updateDoc,
-  query,
-  where,
-  getDocs,
-  collection,
-  getDoc,
-  runTransaction,
 } from '../firebase/firestore';
 import { appointmentRepository } from '../repositories/appointment.repository';
 import { workHoursRepository } from '../repositories/work-hours.repository';
 import { notificationRepository } from '../repositories/notification.repository';
-import { pushNotificationService } from './push-notification.service';
-import { messagingService } from './messaging.service';
 
 export interface RequestAppointmentPayload {
   studentId: string;
@@ -85,230 +77,16 @@ class AppointmentService {
     return appointmentRepository.getUpcomingByFacilitator(facilitatorId);
   }
 
-  /**
-   * Request an appointment with atomic availability check using Firestore transaction.
-   * This prevents race conditions where two students book the same time slot.
-   */
+  /** Spark-compatible booking: reservations and rules enforce atomic conflict checks. */
   async requestAppointment(payload: RequestAppointmentPayload, actorRole: Role) {
-    if (!hasPermission(actorRole, PERMISSIONS.BOOK_APPOINTMENTS)) {
-      throw new PermissionError();
-    }
-
-    // Validate past booking
-    if (payload.scheduledAt < new Date()) {
-      throw new Error('Cannot book appointments in the past');
-    }
-
-    // Per-week availability enforcement — work hours are set for the current
-    // week only, so students can only book within that week's active hours
-    // (never against old weeks or future weeks that haven't been set).
-    if (!isSameWeek(payload.scheduledAt, new Date())) {
-      throw new Error(
-        "Appointments can only be booked during the facilitator's current week of availability.",
-      );
-    }
-    const currentWeekStart = startOfWeek(new Date());
-    const daySchedules = await workHoursRepository.getActiveByFacilitator(payload.facilitatorId, currentWeekStart);
-    const daySchedule = daySchedules.find(s => s.dayOfWeek === payload.scheduledAt.getDay());
-    if (!daySchedule) {
-      throw new Error('The facilitator has not set work hours for this day in the current week.');
-    }
-    const [whStartHour, whStartMinute] = daySchedule.startTime.split(':').map(Number);
-    const [whEndHour, whEndMinute] = daySchedule.endTime.split(':').map(Number);
-    const whStartTotal = whStartHour * 60 + whStartMinute;
-    const whEndTotal = whEndHour * 60 + whEndMinute;
-    const apptStartTotal = payload.scheduledAt.getHours() * 60 + payload.scheduledAt.getMinutes();
-    const apptEndTotal = apptStartTotal + payload.durationMinutes;
-    if (apptStartTotal < whStartTotal || apptEndTotal > whEndTotal) {
-      throw new Error(
-        `This appointment time is outside the facilitator's work hours (${daySchedule.startTime} - ${daySchedule.endTime}) for that day.`,
-      );
-    }
-
-    const db = getFirestoreDb();
-    const id = `apt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
-    const newStart = payload.scheduledAt.getTime();
-    const newEnd = newStart + payload.durationMinutes * 60 * 1000;
-
-    // Use a transaction to prevent race conditions
-    try {
-      await runTransaction(db, async (transaction) => {
-        // Check for overlapping active appointments for this facilitator at this time
-        try {
-          const overlapQuery = query(
-            collection(db, COLLECTIONS.APPOINTMENTS),
-            where('facilitatorId', '==', payload.facilitatorId),
-            where('status', 'in', ['requested', 'accepted']),
-          );
-
-          const overlapDocs = await getDocs(overlapQuery);
-
-          for (const doc of overlapDocs.docs) {
-            const apt = doc.data() as AppointmentDocument;
-            const aptStart = apt.scheduledAt.toDate().getTime();
-            const aptEnd = aptStart + apt.durationMinutes * 60 * 1000;
-
-            if (newStart < aptEnd && newEnd > aptStart) {
-              throw new Error('This time slot is already booked. Someone else may have booked it already.');
-            }
-          }
-        } catch (error: any) {
-          const message = error?.message || '';
-          const isFirestoreReadBlock =
-            message.includes('Missing or insufficient permissions') ||
-            message.includes('requires an index') ||
-            message.includes('Failed to list appointments');
-
-          if (!isFirestoreReadBlock) {
-            throw error;
-          }
-
-          console.warn('Skipping appointment overlap check because Firestore blocked the query:', message);
-        }
-
-        // Create the appointment
-        const data: any = {
-          studentId: payload.studentId,
-          facilitatorId: payload.facilitatorId,
-          scheduledAt: Timestamp.fromDate(payload.scheduledAt),
-          durationMinutes: payload.durationMinutes,
-          status: 'requested',
-          notifyBeforeMinutes: payload.notifyBeforeMinutes ?? 30,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        };
-        if (payload.notes) {
-          data.notes = payload.notes;
-        }
-
-        transaction.set(doc(db, COLLECTIONS.APPOINTMENTS, id), data);
-      });
-
-      // Create notification for facilitator
-      const requestPushBody = `A student has requested an appointment at ${payload.scheduledAt.toLocaleString()}.`;
-      await this.createNotification({
-        userId: payload.facilitatorId,
-        title: 'New Appointment Request',
-        body: requestPushBody,
-        type: 'appointment',
-        relatedId: id,
-      });
-
-      // Send push for the same event (non-blocking) — covers the facilitator
-      // when they are not actively inside the app. AppointmentDetail is still a
-      // placeholder screen, so the deep link opens the Appointments tab.
-      pushNotificationService.sendPushToRecipient(
-        payload.facilitatorId,
-        'New Appointment Request',
-        requestPushBody,
-        { url: 'spartan-g://facilitator/appointments', appointmentId: id },
-      ).catch(() => {
-        /* Intentionally swallowed — the appointment itself was already created */
-      });
-
-      return id;
-    } catch (error: any) {
-      if (error.message?.includes('already booked')) {
-        throw error;
-      }
-      throw new Error(error.message || 'Failed to request appointment');
-    }
+    if (!hasPermission(actorRole, PERMISSIONS.BOOK_APPOINTMENTS)) throw new PermissionError();
+    return bookAppointmentClient(payload);
   }
 
-  /**
-   * Accept an appointment with transactional consistency.
-   * Creates link + conversation if needed.
-   */
-  async acceptAppointment(appointmentId: string, facilitatorId: string, actorRole: Role) {
-    if (!hasPermission(actorRole, PERMISSIONS.MANAGE_APPOINTMENTS)) {
-      throw new PermissionError();
-    }
-
-    const db = getFirestoreDb();
-    const appointmentRef = doc(db, COLLECTIONS.APPOINTMENTS, appointmentId);
-
-    try {
-      const result = await runTransaction(db, async (transaction) => {
-        const appointmentDoc = await transaction.get(appointmentRef);
-        if (!appointmentDoc.exists()) {
-          throw new Error('Appointment not found');
-        }
-
-        const appointment = appointmentDoc.data() as AppointmentDocument;
-        if (appointment.facilitatorId !== facilitatorId) {
-          throw new Error('Not authorized');
-        }
-        if (appointment.status !== 'requested') {
-          throw new Error('Appointment is not in requested status');
-        }
-
-        // Read the related records before performing any writes in the transaction.
-        const linkId = `${facilitatorId}_${appointment.studentId}`;
-        const linkRef = doc(db, COLLECTIONS.FACILITATOR_STUDENT_LINKS, linkId);
-        const linkDoc = await transaction.get(linkRef);
-
-        // 1. Update appointment status
-        transaction.update(appointmentRef, {
-          status: 'accepted',
-          acceptedAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-
-        // 2. Create or update facilitator_student_link
-        if (!linkDoc.exists()) {
-          transaction.set(linkRef, {
-            facilitatorId,
-            studentId: appointment.studentId,
-            status: 'accepted',
-            requestedAt: serverTimestamp(),
-            respondedAt: serverTimestamp(),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } else if (linkDoc.data()?.status !== 'accepted') {
-          transaction.update(linkRef, {
-            status: 'accepted',
-            respondedAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-
-        return appointment.studentId;
-      });
-
-      // Create conversation using shared service (handles all required fields: lastMessageAt, lastMessagePreview, unreadCount)
-      try {
-        await messagingService.ensureConversation([facilitatorId, result], actorRole);
-      } catch (convError: any) {
-        // Appointment is already accepted at this point — log aggressively so we can detect/manually fix
-        console.error('[AppointmentService] Appointment accepted but conversation creation FAILED:', {
-          appointmentId,
-          facilitatorId,
-          studentId: result,
-          error: convError.message,
-        });
-        // Re-throw so the API caller gets a clear error rather than a silent failure
-        throw new Error(
-          `Appointment was accepted but the messaging conversation could not be created. ` +
-          `Please contact support to create the conversation manually. (${convError.message})`,
-        );
-      }
-
-      // Notify the student
-      await this.createNotification({
-        userId: result,
-        title: 'Appointment Accepted',
-        body: 'Your appointment has been accepted by the facilitator.',
-        type: 'appointment',
-        relatedId: appointmentId,
-      });
-
-      return { appointmentId };
-    } catch (error: any) {
-      // If the error is already our enriched conversation-failure message, pass it through
-      throw error;
-    }
+  /** Acceptance grants the booked relationship in a rule-validated transaction. */
+  async acceptAppointment(appointmentId: string, _facilitatorId: string, actorRole: Role) {
+    if (!hasPermission(actorRole, PERMISSIONS.MANAGE_APPOINTMENTS)) throw new PermissionError();
+    return acceptAppointmentClient(appointmentId);
   }
 
   /**
@@ -361,98 +139,8 @@ class AppointmentService {
     newDurationMinutes: number,
     actorRole: Role,
   ) {
-    if (!hasPermission(actorRole, PERMISSIONS.BOOK_APPOINTMENTS)) {
-      throw new PermissionError();
-    }
-
-    if (newScheduledAt < new Date()) {
-      throw new Error('Cannot reschedule to a past time');
-    }
-
-    const appointment = await appointmentRepository.getById(appointmentId);
-    if (!appointment) throw new Error('Appointment not found');
-    if (appointment.studentId !== studentId) throw new Error('Not authorized');
-    if (appointment.status !== 'reschedule_requested') {
-      throw new Error('Appointment is not awaiting a reschedule');
-    }
-
-    // Check for time overlap with other active appointments for the facilitator
-    const newStart = newScheduledAt.getTime();
-    const newEnd = newStart + newDurationMinutes * 60 * 1000;
-
-    try {
-      const existingAppointments = await appointmentRepository.getActiveByDateRange(
-        appointment.facilitatorId,
-        new Date(newStart - 24 * 60 * 60 * 1000),
-        new Date(newEnd + 24 * 60 * 60 * 1000),
-      );
-
-      for (const apt of existingAppointments) {
-        if (apt.id === appointmentId) continue; // skip self
-        const aptStart = apt.scheduledAt.toDate().getTime();
-        const aptEnd = aptStart + apt.durationMinutes * 60 * 1000;
-        if (newStart < aptEnd && newEnd > aptStart) {
-          throw new Error('This time slot conflicts with another appointment');
-        }
-      }
-    } catch (error: any) {
-      const message = error?.message || '';
-      const isFirestoreReadBlock =
-        message.includes('Missing or insufficient permissions') ||
-        message.includes('requires an index') ||
-        message.includes('Failed to list appointments');
-
-      if (!isFirestoreReadBlock) {
-        throw error;
-      }
-
-      console.warn('Skipping reschedule overlap check because Firestore blocked the query:', message);
-    }
-
-    try {
-      await appointmentRepository.update(appointmentId, {
-        status: 'requested',
-        scheduledAt: Timestamp.fromDate(newScheduledAt) as any,
-        durationMinutes: newDurationMinutes,
-        rescheduleReason: undefined,
-        rescheduleRequestedAt: undefined,
-      } as Partial<AppointmentDocument>);
-
-      // Notify facilitator that student has rescheduled
-      await this.createNotification({
-        userId: appointment.facilitatorId,
-        title: 'Appointment Rescheduled',
-        body: `The student has rescheduled the appointment to ${newScheduledAt.toLocaleString()}.`,
-        type: 'appointment',
-        relatedId: appointmentId,
-      });
-
-      return appointmentId;
-    } catch (error: any) {
-      const message = error?.message || '';
-      const isFirestorePermissionBlock = message.includes('Missing or insufficient permissions');
-
-      if (!isFirestorePermissionBlock) {
-        throw error;
-      }
-
-      const fallbackNotes = appointment.notes
-        ? `${appointment.notes}\n\nRescheduled from appointment ${appointmentId}.`
-        : `Rescheduled from appointment ${appointmentId}.`;
-
-      const newAppointmentId = await this.requestAppointment(
-        {
-          studentId,
-          facilitatorId: appointment.facilitatorId,
-          scheduledAt: newScheduledAt,
-          durationMinutes: newDurationMinutes,
-          notes: fallbackNotes,
-        },
-        actorRole,
-      );
-
-      return newAppointmentId;
-    }
+    if (!hasPermission(actorRole, PERMISSIONS.BOOK_APPOINTMENTS)) throw new PermissionError();
+    return bookAppointmentClient({ appointmentId, studentId, scheduledAt: newScheduledAt, durationMinutes: newDurationMinutes });
   }
 
   async completeAppointment(
@@ -507,6 +195,9 @@ class AppointmentService {
 
     if (isStudent) {
       if (appointment.studentId !== userId) throw new Error('Not authorized');
+      if (appointment.status === 'accepted') {
+        throw new Error('To cancel an accepted appointment, please contact your counselor.');
+      }
       if (appointment.status !== 'requested') throw new Error('Can only cancel pending appointments');
     }
 
@@ -615,7 +306,7 @@ class AppointmentService {
     const endOfDay = new Date(date);
     endOfDay.setHours(23, 59, 59, 999);
 
-    const existingAppointments = await appointmentRepository.getActiveByDateRange(
+    const existingAppointments = await appointmentRepository.getActiveAvailability(
       facilitatorId,
       startOfDay,
       endOfDay,

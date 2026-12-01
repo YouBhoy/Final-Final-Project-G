@@ -166,6 +166,7 @@ export function StudentAppointmentsScreen() {
                 <View style={styles.detailRow}><Feather name="clock" size={16} color={colors.slate} /><Text style={styles.detailText}>{appointmentTimeLabel(apt.scheduledAt,apt.durationMinutes)}</Text></View>
                 {notesProtected&&!!apt.notes&&<View style={styles.detailRow}><Feather name="file-text" size={16} color={colors.slate} /><Text style={[styles.detailText,{fontStyle:'italic'}]}>Note: {apt.notes}</Text></View>}
                 {notesProtected&&!!apt.outcomeNotes&&apt.status==='completed'&&<View style={styles.detailRow}><Feather name="file-text" size={16} color={colors.slate} /><Text style={styles.detailText}>Outcome: {apt.outcomeNotes}</Text></View>}
+                {apt.status==='accepted'&&<Text style={[styles.detailText,{marginTop:8}]}>To cancel an accepted appointment, please contact your counselor.</Text>}
               </View>
             </View>
             <View style={styles.actions}>
