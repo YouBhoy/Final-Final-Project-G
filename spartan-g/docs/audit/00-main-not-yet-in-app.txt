@@ -1,0 +1,91 @@
+1a20be5 Add campus facilitator staffing analytics
+eb07731 Add login CAPTCHA and dashboard hardening
+6bcdd8f Add analytics visualization and privacy foundations
+cd9fbd0 WEB:UI_update
+5349e12 feat(web): complete admin analytics overview and tests
+5ee96f9 feat(web): expand super admin analytics and visualizations
+9642f24 feat(web): complete dashboard analytics and visualizations
+1486d8a feat(web): add analytics and resilient dashboard loading
+7b81dc8 feat(web): preserve Android downloads and canonical Garden permissions
+c8f3f2a fix: index descending message delivery query
+3d033d1 add message delivery status, date separators, and campus search picker
+6ad5dd3 fix: allow authorized message outbox writes
+c63271b feat: improve student profiles and referral analytics
+f3df973 feat: add atomic message notification outbox
+3245e97 feat: add resource thumbnails and organize admin settings
+1e0e465 feat: update staff navigation and banners and fix message composer
+b6062b9 feat: refresh portal designs and publish resource library
+7898697 feat: add public landing page and refresh authentication pages
+32e84ca fix: expire inactive student and facilitator web sessions
+601642d fix: preserve request-time campus for referral analytics
+826d4c6 feat: add referral analytics and learned forecasting comparisons
+d9561c5 fix: confirm messaging identity sharing and verify booked access
+d437b94 feat: add student identity consent and shared portal styling
+35a9a44 fix: secure admin sessions and repair password visibility
+639bf9e feat: refresh admin styling and harden portal security
+99e3865 feat: add admin platform overview dashboard
+9c099b1 security: audit Firebase access controls and apply targeted fixes
+7e671a3 feat: add privacy agreement gate
+ee6889c fix: support assessments and appointments on Firebase Spark
+acdfa94 feat(web): improve statistics reporting and charts
+551717b feat(web): add tabbed campus statistics and hosting deployment
+e91e624 feat(web): secure facilitator access and add statistics specification
+5b85eee docs: organize documentation and add security improvement plan
+80aad11 Web: remove Check-ins tab from student portal
+092d405 Web: redesign Find Facilitator campus selection as card grid
+2689222 Web:UI/UX
+6a30ad2 Web: override, attempt-limit rule, booking window, profile read-only, AI summary, fixes
+c5de15f Web Student profile: card layout, remove bio
+f1a30ca chore: add Firebase project alias and ignore secret/service-account files
+d355854 feat: web facilitator AI summary, conversations rule fix, student booking overlap check
+a189b96 Fix appointment booking concurrency with backend transactions
+e2742d7 feat: add campus management and sync remaining work
+4689924 docs: document assessment analytics opportunities
+b68b323 feat: complete super admin management
+1b50fd5 feat: expandable Edit actions on History appointments
+956df61 feat: past appointments bucket with expandable Edit actions
+8bcbdcc feat: wizard UX parity, notification repo hardening, dark mode
+69f53e3 feat: integrate mobile design language into web + sync firestore indexes
+737dab7 feat: facilitator dashboard parity + clickable notifications with deep links
+b9736da fix: profile updates fail due to missing profiles document
+786740b feat: campus system + real-time facilitator dashboard
+c71b25e feat: add question navigation dropdown to assessment wizard
+bb3e96f feat: add question dropdown to bottom navigation bar
+172dbc5 refactor: replace question navigation grid with dropdown select
+a01652a feat: add question navigation grid and Review & Submit button to student assessment
+70779bd feat: add unread message indicators to dashboard
+8b85084 refactor: update facilitator dashboard and work hours time format
+e0b11c1 fix: add missing composite index for risk_alerts facilitatorId + createdAt
+135f67f fix: resolve messaging readBy race condition and Firestore security rules
+3a5bd50 docs: add mobile application readiness audit and development contract
+0e2f82b UI
+d1b634e feat: BatStateU visual redesign + polish pass
+33bb7f2 feat: implement appointment system enhancements and notification features
+85198cc docs: add mobile app integration requirements document
+358bdc1 docs: mark authentication migration phases 1-5 as complete
+8361d4f docs: update authentication roadmap to reflect completed implementation
+a760c54 docs: mark authentication migration as complete
+6702029 feat: implement Firebase Authentication migration
+47f4a66 docs: remove outdated phase audit documents
+e64eaf1 docs: reorganize project documentation
+992caa5 Add email index for user lookup in custom auth
+e177f88 Implement custom Firestore-based authentication
+93cae28 Fix: Remove facilitator self-registration, only students can register
+d8e7b7a Fix: Clean up Firebase Auth user on Firestore write failure
+19d169a Fix: Allow facilitator registration in Firestore rules
+2b4db4d Update Phase 4.3 audit with implementation status
+0e8cf4d Phase 4.3.1: Fix acceptAppointment to use runTransaction for atomicity
+d2c2f37 Phase 4.3.1: Implement data integrity fixes for appointment scheduling
+504151e refactor: backend cleanup (Phase 4.2)
+d7c266e fix: resolve critical security and risk alert issues (Phase 4.1)
+737a006 Merge pull request #4 from YouBhoy/assessment-fix
+24e7e61 fix: student assessments page now shows course-based assessments (Phase 3B) with section wizard
+976c289 Add Message button to student appointments page
+015dc77 Fix appointment booking errors and show student names on slots
+1ecba12 fix: remove orderBy from getByFacilitator to avoid composite index requirement
+8675254 fix: work hours toggle and slot creation validation
+e861be6 feat: add messaging system and appointment management features\n\n- Add facilitator-student messaging with real-time chat\n- Add appointment booking, scheduling, and slot management\n- Add facilitator work hours and availability tracking\n- Update navigation with new messaging and appointment routes\n- Add shared repositories: appointment-slot, facilitator-student-link\n- Update Firestore rules and indexes\n- Add audit docs for messaging and scheduling phases\n- Update shared types, permissions, and services
+8ee1c2b feat-phase4b-risk-dashboard
+b16e976 Merge pull request #3 from YouBhoy/initial
+b0ad1b8 Phase 3C: Fix: assessment submit flow, scoring, pseudonymization, and Firestore rules.
+177a262 Merge pull request #1 from YouBhoy/main

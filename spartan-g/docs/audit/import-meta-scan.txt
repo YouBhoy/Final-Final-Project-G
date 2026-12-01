@@ -1,0 +1,5 @@
+﻿packages\shared-services\src\config\env.ts:20:    (typeof import.meta !== 'undefined' && (import.meta as ViteImportMeta).env?.VITE_APP_ENV) ||
+packages\shared-services\src\config\env.ts:29:  // Try VITE_ prefix via import.meta.env (Vite/web)
+packages\shared-services\src\config\env.ts:31:    if (typeof import.meta !== 'undefined' && (import.meta as ViteImportMeta).env) {
+packages\shared-services\src\config\env.ts:33:      const viteVal = ((import.meta as ViteImportMeta).env as Record<string, unknown>)[viteKey];
+packages\shared-services\src\config\env.web.ts:7:  const metaVal = import.meta.env?.[key];

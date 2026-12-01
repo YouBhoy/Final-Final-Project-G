@@ -1,0 +1,15 @@
+﻿HEAD:AUDIT_REPORT.md
+HEAD:apps/mobile/android/app/google-services.json
+HEAD:apps/mobile/google-services.json
+HEAD:apps/mobile/presentation/Run-PresentationBuild.ps1
+HEAD:apps/mobile/presentation/profile.cjs
+HEAD:apps/mobile/staging/Run-StagingBuild.ps1
+HEAD:apps/mobile/staging/contract.ts
+HEAD:docs/assessment-submission-v25/android-staging-profile-20261031/prepared-inputs.test.cjs
+HEAD:docs/assessment-submission-v25/android-staging-profile-20261031/profile.test.cjs
+HEAD:docs/assessment-submission-v25/staging-entry-root-fix-20261031/entry.test.cjs
+HEAD:docs/assessment-submission-v25/staging-entry-root-fix-20261031/validate-bundle.cjs
+HEAD:models_page.html
+HEAD:pricing_page.html
+HEAD:tools/garden-phase7c/cleanup-device-runtime.cjs
+HEAD:tools/garden-phase7c/device-checks.cjs

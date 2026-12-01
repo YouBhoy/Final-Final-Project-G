@@ -1,0 +1,3 @@
+﻿packages\shared-services\src\config\env.web.ts:5:  const processVal = typeof process !== 'undefined' ? process.env?.[key] : undefined;
+packages\shared-services\src\config\env.ts:11: * Computed/dynamic access (e.g., process.env[`EXPO_PUBLIC_${key}`]) will NOT work
+packages\shared-services\src\config\env.ts:38:  return process.env[`VITE_${key}`] || undefined;

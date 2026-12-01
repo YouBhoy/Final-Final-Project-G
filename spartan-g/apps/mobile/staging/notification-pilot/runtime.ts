@@ -6,7 +6,8 @@ import { phonePreferences } from '../../src/notifications/phone-preferences';
 import { createPreparedNativeNotificationRuntime } from '../../src/notifications/prepared-native-runtime';
 import type { TapContext } from '../../src/notifications/tap-coordinator';
 import { validatePilot } from './policy';
-const approved: unknown = require('./approved.json');
+// Unbuilt staging-only candidate. Production resolution never selects this runtime.
+const approved: unknown = require('./candidate.json');
 export const PRODUCTION_PUSH_ENABLED = false;
 let runtime: ReturnType<typeof createPreparedNativeNotificationRuntime> | null = null;
 let retiring = false, retirement: Promise<void> = Promise.resolve();
