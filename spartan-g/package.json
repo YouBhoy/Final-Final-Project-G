@@ -15,6 +15,7 @@
     "ios": "expo run:ios"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
     "typescript": "~5.3.0"
   },
   "dependencies": {
