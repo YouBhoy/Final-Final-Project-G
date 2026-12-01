@@ -1,3 +1,5 @@
+import { V1_FEATURES } from '../config/v1-features';
+
 export type NavigationPortal = 'student' | 'facilitator';
 export interface NavigationDestination { route: string; label: string; icon: 'home' | 'grid' | 'clipboard' | 'message-circle' | 'user' | 'feather' | 'calendar' | 'users' | 'clock' | 'book-open' }
 export const NAVIGATION_DESTINATIONS: Record<NavigationPortal, { primary: readonly (NavigationDestination | null)[]; expanded: readonly NavigationDestination[] }> = {
@@ -10,7 +12,7 @@ export const NAVIGATION_DESTINATIONS: Record<NavigationPortal, { primary: readon
       { route: 'StudentProfile', label: 'Profile', icon: 'user' },
     ],
     expanded: [
-      { route: 'StudentGarden', label: 'Garden', icon: 'feather' },
+      ...(V1_FEATURES.garden ? [{ route: 'StudentGarden', label: 'Garden', icon: 'feather' } as const] : []),
       { route: 'StudentAppointments', label: 'Appointments', icon: 'calendar' },
       { route: 'StudentCourses', label: 'Facilitator', icon: 'users' },
       { route: 'StudentResources', label: 'Resources', icon: 'book-open' },

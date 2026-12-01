@@ -1,4 +1,4 @@
-import type { LinkingOptions, NavigatorScreenParams } from '@react-navigation/native';
+import { getStateFromPath as parseStateFromPath, type LinkingOptions, type NavigatorScreenParams } from '@react-navigation/native';
 import type {
   MobileAuthStackParamList,
   StudentMobileStackParamList,
@@ -6,6 +6,8 @@ import type {
   FacilitatorMobileStackParamList,
   FacilitatorMobileTabParamList,
 } from '@spartan-g/shared-types';
+import { useAuthStore } from '@spartan-g/shared-services';
+import { V1_FEATURES } from '../config/v1-features';
 
 // Linking's nested-screen inference requires React Navigation's state shape.
 // Adapt the library-independent shared types without changing routes or URLs.
@@ -48,7 +50,7 @@ export const mobileLinking: LinkingOptions<LinkingRootParamList> = {
           CourseDetail: 'student/course/:courseId',
           AssignmentDetail: 'student/assignment/:assignmentId',
           ConversationDetail: 'student/conversation/:conversationId',
-          Forest: 'student/forest',
+          ...(V1_FEATURES.forest ? { Forest: 'student/forest' } : {}),
         },
       },
       Facilitator: {
@@ -69,5 +71,16 @@ export const mobileLinking: LinkingOptions<LinkingRootParamList> = {
         },
       },
     },
+  },
+  getStateFromPath(path, options) {
+    const normalizedPath = path.replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (!V1_FEATURES.forest && (normalizedPath === 'forest' || normalizedPath === 'student/forest')) {
+      const { status, session } = useAuthStore.getState();
+      const homePath = status === 'authenticated' && session
+        ? session.role === 'facilitator' ? 'facilitator' : 'student'
+        : 'login';
+      return parseStateFromPath(homePath, options);
+    }
+    return parseStateFromPath(path, options);
   },
 };

@@ -28,6 +28,7 @@ import { ForestScreen } from '../screens/student/ForestScreen';
 import { NotificationsScreen } from '../screens/notifications/NotificationsScreen';
 import { ResourcesScreen } from '../screens/student/ResourcesScreen';
 import { CaptureScreenLayout, captureStackTransitions, clearCaptureTransitions } from '../security/ScreenCaptureBoundary';
+import { V1_FEATURES } from '../config/v1-features';
 
 const Tab = createBottomTabNavigator<StudentMobileTabParamList>();
 const Stack = createNativeStackNavigator<StudentMobileStackParamList>();
@@ -66,13 +67,15 @@ function StudentTabs() {
           </SafeScreen>
         )}
       </Tab.Screen>
-      <Tab.Screen name="StudentGarden" options={{ title: 'Garden', tabBarIcon: ({ color, size }) => <Feather name="feather" size={size} color={color} /> }}>
-        {() => (
-          <SafeScreen backgroundColor="#143E2C">
-            <GardenScreen />
-          </SafeScreen>
-        )}
-      </Tab.Screen>
+      {V1_FEATURES.garden && (
+        <Tab.Screen name="StudentGarden" options={{ title: 'Garden', tabBarIcon: ({ color, size }) => <Feather name="feather" size={size} color={color} /> }}>
+          {() => (
+            <SafeScreen backgroundColor="#143E2C">
+              <GardenScreen />
+            </SafeScreen>
+          )}
+        </Tab.Screen>
+      )}
       <Tab.Screen name="StudentAppointments" options={{ title: 'My Appts', tabBarIcon: ({ color, size }) => <Feather name="calendar" size={size} color={color} /> }}>
         {() => (
           <SafeScreen backgroundColor="#FFF3F4">
@@ -109,7 +112,7 @@ export function StudentNavigator() {
         {() => (
           <ExpandableNavigationProvider>
             <StudentTabs />
-            <NavigationAssistantLayer><AssistantBubble /></NavigationAssistantLayer>
+            {V1_FEATURES.spartyAssistant && <NavigationAssistantLayer><AssistantBubble /></NavigationAssistantLayer>}
           </ExpandableNavigationProvider>
         )}
       </Stack.Screen>
@@ -144,16 +147,18 @@ export function StudentNavigator() {
         component={BookAppointmentScreen}
         options={{ title: 'Book Appointment' }}
       />
-      <Stack.Screen
-        name="Forest"
-        options={{ headerShown: false }}
-      >
-        {() => (
-          <SafeScreen backgroundColor={forestColors.bg}>
-            <ForestScreen />
-          </SafeScreen>
-        )}
-      </Stack.Screen>
+      {V1_FEATURES.forest && (
+        <Stack.Screen
+          name="Forest"
+          options={{ headerShown: false }}
+        >
+          {() => (
+            <SafeScreen backgroundColor={forestColors.bg}>
+              <ForestScreen />
+            </SafeScreen>
+          )}
+        </Stack.Screen>
+      )}
     </Stack.Navigator>
   );
 }
