@@ -21,9 +21,24 @@ export function expoCompatibleFcmMessage(message: Parameters<typeof firebaseMess
   };
 }
 
-export function createFirebasePushStore(db: Firestore): PushStore {
+export function createFirebasePushStore(db: Firestore, metadataOnly = false): PushStore {
   return {
-    async get(path) { return (await db.doc(path).get()).data() ?? null; },
+    async get(path) {
+      const collection = path.split('/')[0];
+      const projections: Record<string, string[]> = {
+        users: ['role', 'isActive'],
+        messages: ['senderId', 'conversationId'],
+        conversations: ['participantIds'],
+        appointments: ['studentId', 'facilitatorId', 'status', 'scheduledAt', 'notifyBeforeMinutes', 'acceptedAt', 'rescheduleRequestedAt'],
+        assessments: ['isPublished', 'studentId', 'updatedAt'],
+        announcements: ['authorId', 'targetRoles', 'isActive', 'updatedAt'],
+      };
+      if (metadataOnly && projections[collection]) {
+        const [snapshot] = await db.getAll(db.doc(path), { fieldMask: projections[collection] });
+        return snapshot.data() ?? null;
+      }
+      return (await db.doc(path).get()).data() ?? null;
+    },
     transaction(fn) { return db.runTransaction(tx => fn({
       async get(path) { return (await tx.get(db.doc(path))).data() ?? null; },
       set(path, data) {
@@ -40,10 +55,11 @@ export function createFirebaseNotificationRuntime(options: {
   policy?: { allow(uid: string): Promise<boolean>; permitSend(uid: string, kind: 'proof' | 'visible'): Promise<boolean> };
   delivery?: { send(message: PreparedFcmMessage, attempt: SendAttempt, signal?: AbortSignal): Promise<void> };
   signal?: AbortSignal;
+  metadataOnly?: boolean;
 }) {
   const { db, auth, messaging, project } = options;
   if (auth.app.options.projectId !== project || messaging.app !== auth.app || db !== getFirestore(auth.app, '(default)') || db.databaseId !== '(default)') throw Error('Notification Admin project mismatch');
-  const store = createFirebasePushStore(db);
+  const store = createFirebasePushStore(db, options.metadataOnly);
   const verifyStudent = createStudentVerifier(project, { authProject: auth.app.options.projectId!, firestoreProject: project,
     verifyIdToken: (token, revoked) => auth.verifyIdToken(token, revoked), getUser: uid => auth.getUser(uid), getUserDocument: uid => store.get(`users/${uid}`),
   });

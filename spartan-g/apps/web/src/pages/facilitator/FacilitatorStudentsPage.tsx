@@ -270,7 +270,7 @@ function AttemptScorePanel({ attempt }: AttemptScorePanelProps) {
         </div>
       )}
 
-      <AiSummaryCard attemptId={attempt.id} scores={aiScores} />
+      <p className="text-sm text-gray-500">AI summaries remain unavailable. Saved responses and calculated scores are shown below.</p>
 
       <div className="flex items-center justify-between text-xs text-gray-500">
         <span>Attempt #{attempt.attemptNumber}</span>
@@ -338,7 +338,7 @@ export function FacilitatorStudentsPage() {
   const [error, setError] = useState<string | null>(null);
 
   // Pseudonymization: risk status per student (id -> isCritical)
-  const [riskMap, setRiskMap] = useState<Record<string, boolean>>({});
+  const [riskMap, setRiskMap] = useState<Record<string, boolean | null>>({});
   const [riskLoading, setRiskLoading] = useState(true);
 
   // Score view state
@@ -359,7 +359,7 @@ export function FacilitatorStudentsPage() {
         setLoading(true);
         setError(null);
 
-        const result = await userRepository.getAllStudents();
+        const result = await userRepository.getAssignedStudents(user!.uid);
 
         if (!cancelled) {
           const items: StudentUser[] = result.map((u) => ({
@@ -399,7 +399,7 @@ export function FacilitatorStudentsPage() {
 
     async function evaluateRisk() {
       setRiskLoading(true);
-      const map: Record<string, boolean> = {};
+      const map: Record<string, boolean | null> = {};
 
       await Promise.all(
         students.map(async (student) => {
@@ -415,7 +415,7 @@ export function FacilitatorStudentsPage() {
             }
           } catch {
             if (!cancelled) {
-              map[student.id] = false;
+              map[student.id] = null;
             }
           }
         }),
@@ -436,7 +436,7 @@ export function FacilitatorStudentsPage() {
   const studentsWithRisk = useMemo((): StudentWithRisk[] => {
     return students.map((s) => ({
       ...s,
-      hasAttempts: riskMap[s.id] !== undefined,
+      hasAttempts: riskMap[s.id] !== undefined && riskMap[s.id] !== null,
       isCritical: riskMap[s.id] ?? false,
       attemptsLoading: riskLoading,
     }));
@@ -554,7 +554,7 @@ export function FacilitatorStudentsPage() {
     <div className="space-y-6">
       {/* Pseudonymization notice */}
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
-        Student identities are pseudonymized to protect privacy. Real names are only shown when a student's assessment scores indicate they may need immediate support.
+        Student identities are shown only when the existing authorization and identity-consent policy permits access. Risk severity does not grant identity access.
       </div>
 
       <div>
@@ -566,6 +566,7 @@ export function FacilitatorStudentsPage() {
         </p>
       </div>
 
+      {Object.values(riskMap).some(value=>value===null)&&<p role="alert">Some assessment results could not be checked. Their risk status is unknown; refresh before making a follow-up decision.</p>}
       {students.length === 0 ? (
         <EmptyState
           title="No active students"

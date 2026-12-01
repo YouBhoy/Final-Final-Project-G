@@ -9,6 +9,7 @@ import { StudentFindFacilitatorPage } from "../pages/student/StudentFindFacilita
 import { StudentBookAppointmentPage } from "../pages/student/StudentBookAppointmentPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { studentNavItems } from "./navConfigs";
+import { AssessmentHistoryPage } from '../pages/student/AssessmentHistoryPage';
 
 export function StudentPortalRoutes() {
   return (
@@ -51,10 +52,7 @@ export function StudentPortalRoutes() {
         <Route
           path="checkins"
           element={
-            <PlaceholderPage
-              title="Check-ins"
-              description="Daily and weekly self-reported check-ins."
-            />
+            <AssessmentHistoryPage />
           }
         />
         <Route

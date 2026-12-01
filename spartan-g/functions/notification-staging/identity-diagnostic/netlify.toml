@@ -1,0 +1,10 @@
+# Isolated diagnostic package only. No application build, active backend or scheduler.
+[build]
+  publish = "public"
+[functions]
+  directory = "functions"
+  node_bundler = "esbuild"
+[build.environment]
+  NODE_VERSION = "22"
+# Reviewed non-secret runtime pins and a <=15-minute window must be supplied
+# separately at this exact site's next approved deployment. Missing = no probe.

@@ -9,6 +9,7 @@ import { FacilitatorWorkHoursPage } from "../pages/facilitator/FacilitatorWorkHo
 import { FacilitatorMessagesPage } from "../pages/messaging/FacilitatorMessagesPage";
 import { FacilitatorProfilePage } from "../pages/facilitator/FacilitatorProfilePage";
 import { facilitatorNavItems } from "./navConfigs";
+import { FacilitatorDashboardPage } from '../pages/facilitator/FacilitatorDashboardPage';
 
 export function FacilitatorPortalRoutes() {
   return (
@@ -22,10 +23,7 @@ export function FacilitatorPortalRoutes() {
         <Route
           path="dashboard"
           element={
-            <PlaceholderPage
-              title="Dashboard"
-              description="Overview of caseload, alerts, and upcoming sessions."
-            />
+            <FacilitatorDashboardPage />
           }
         />
         <Route

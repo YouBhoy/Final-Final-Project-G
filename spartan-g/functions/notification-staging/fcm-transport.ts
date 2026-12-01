@@ -23,6 +23,12 @@ export class NotificationTransportError extends Error {
 
 /** Explicit REST mapping, not Admin's hidden/retrying HTTP client. Android staging only. */
 export function fcmRestBody(message: PreparedFcmMessage, kind: SendAttempt['kind'], now: number) {
+  return restBody(message, kind, now, 'com.spartang.mobile.staging');
+}
+export function productionFcmRestBody(message: PreparedFcmMessage, kind: SendAttempt['kind'], now: number) {
+  return restBody(message, kind, now, 'com.spartang.mobile');
+}
+function restBody(message: PreparedFcmMessage, kind: SendAttempt['kind'], now: number, applicationId: 'com.spartang.mobile' | 'com.spartang.mobile.staging') {
   if (!/^[A-Za-z0-9_:\-]{32,4096}$/.test(message.token) || !Number.isSafeInteger(message.android.ttl)
     || message.android.ttl <= 0 || message.android.ttl > 3600000) throw Error('Invalid FCM preparation');
   if (kind === 'proof') {
@@ -44,7 +50,7 @@ export function fcmRestBody(message: PreparedFcmMessage, kind: SendAttempt['kind
   const body = { message: {
     token: message.token, data: message.data, ...(message.notification ? { notification: message.notification } : {}),
     android: { ttl: (message.android.ttl / 1000).toFixed(3) + 's', priority: message.android.priority === 'high' ? 'HIGH' : 'NORMAL',
-      restricted_package_name: 'com.spartang.mobile.staging',
+      restricted_package_name: applicationId,
       ...(message.android.notification ? { notification: { channel_id: message.android.notification.channelId, visibility: 'PRIVATE' } } : {}) },
   } };
   const bytes = Buffer.from(JSON.stringify(body));
@@ -53,13 +59,21 @@ export function fcmRestBody(message: PreparedFcmMessage, kind: SendAttempt['kind
 }
 
 /** One request, no redirects, no SDK send(), no connection retry or background resend. */
-export function createStagingFcmSender(options: {
+type SenderOptions = {
   project: string; store: PushStore; getAccessToken(): Promise<string>;
   reserveAttempt(uid: string, kind: 'proof' | 'visible', path: string): Promise<boolean>;
   allow(uid: string): Promise<boolean>;
   request?: typeof httpsRequest; deadlineMs?: number; now?: () => number;
-}) {
+};
+export function createStagingFcmSender(options: SenderOptions) {
   if (options.project !== PROJECT) throw Error('FCM staging project rejected');
+  return createSender(options, PROJECT, fcmRestBody);
+}
+export function createProductionFcmSender(options: SenderOptions) {
+  if (options.project !== 'spartan-g-a2d80') throw Error('FCM production project rejected');
+  return createSender(options, 'spartan-g-a2d80', productionFcmRestBody);
+}
+function createSender(options: SenderOptions, project: 'spartan-g-a2d80' | typeof PROJECT, body: typeof fcmRestBody) {
   const request = options.request ?? httpsRequest, now = options.now ?? Date.now, deadlineMs = options.deadlineMs ?? 8000;
   if (!Number.isInteger(deadlineMs) || deadlineMs < 10 || deadlineMs > 8000) throw Error('FCM deadline rejected');
   return { async send(message: PreparedFcmMessage, attempt: SendAttempt, external?: AbortSignal) {
@@ -77,7 +91,7 @@ export function createStagingFcmSender(options: {
       finally { signal.removeEventListener('abort', cancel); }
     }
     try {
-      const bytes = fcmRestBody(message, attempt.kind, now()); check();
+      const bytes = body(message, attempt.kind, now()); check();
       if (!await bounded(() => options.reserveAttempt(attempt.uid, attempt.kind, path))) throw Error('Attempt unavailable');
       reserved = true;
       const accessToken = await bounded(options.getAccessToken);
@@ -91,7 +105,7 @@ export function createStagingFcmSender(options: {
         try {
           check();
           req = request({ protocol: 'https:', hostname: 'fcm.googleapis.com', port: 443,
-            path: '/v1/projects/' + PROJECT + '/messages:send', method: 'POST', agent: false, signal,
+            path: '/v1/projects/' + project + '/messages:send', method: 'POST', agent: false, signal,
             headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json', 'Content-Length': bytes.length } }, response => {
             const chunks: Buffer[] = []; let size = 0;
             response.on('data', (chunk: Buffer) => { size += chunk.length; if (size > 16384) { finish({ outcome: 'unknown' }); response.destroy(); req?.destroy(); } else chunks.push(chunk); });
@@ -101,7 +115,8 @@ export function createStagingFcmSender(options: {
               const httpStatus = response.statusCode;
               try {
                 const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-                if (httpStatus === 200 && typeof body.name === 'string' && /^projects\/spartan-g-assessment-staging\/messages\/[A-Za-z0-9%_:.-]+$/.test(body.name)) finish({ outcome: 'accepted', httpStatus });
+                if (httpStatus === 200 && typeof body.name === 'string' && body.name.startsWith('projects/' + project + '/messages/')
+                  && /^[A-Za-z0-9%_:.-]+$/.test(body.name.slice(('projects/' + project + '/messages/').length))) finish({ outcome: 'accepted', httpStatus });
                 else if (httpStatus && httpStatus >= 400 && httpStatus < 500 && body.error?.code === httpStatus && typeof body.error.status === 'string') {
                   const invalidToken = httpStatus === 404 && Array.isArray(body.error.details) && body.error.details.some((d: any) => d['@type'] === 'type.googleapis.com/google.firebase.fcm.v1.FcmError' && d.errorCode === 'UNREGISTERED');
                   finish({ outcome: 'rejected', httpStatus, invalidToken });

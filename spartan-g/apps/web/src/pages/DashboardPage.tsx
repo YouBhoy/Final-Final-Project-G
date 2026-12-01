@@ -1,25 +1,14 @@
 import { useAuth } from "../hooks/useAuth";
 import { ROLE_LABELS } from "@spartan-g/shared-types";
 import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from 'react';
+import { loadStudentOverview } from '../assessment-finalization/overview';
 
 interface DashboardPageProps {
   title: string;
   portalName: string;
 }
 
-/**
- * Static mock data for dashboard stats — styled presentation only.
- * In production, these would come from backend services.
- */
-const MOCK_DATA = {
-  assessmentsCompleted: 3,
-  inProgress: 2,
-  notStarted: 3,
-  totalAssessments: 8,
-  nextAppointment: "March 15, 2026 · 10:00 AM",
-  nextCheckIn: "Tomorrow · 8:00 AM",
-  unreadMessages: 4,
-};
 
 function CircularProgress({ value, size = 88, strokeWidth = 6 }: { value: number; size?: number; strokeWidth?: number }) {
   const radius = (size - strokeWidth) / 2;
@@ -68,17 +57,27 @@ function HeroPattern() {
 export function DashboardPage({ title, portalName }: DashboardPageProps) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [overview,setOverview]=useState<Awaited<ReturnType<typeof loadStudentOverview>>|null>(null);
+  const [loadError,setLoadError]=useState(false);
+  useEffect(()=>{let alive=true,generation=0;setOverview(null);setLoadError(false);
+    const refresh=async()=>{if(!user||user.role!=='student'||document.visibilityState!=='visible')return;const request=++generation;
+      try{const data=await loadStudentOverview(user.uid);if(alive&&request===generation){setOverview(data);setLoadError(false);}}
+      catch{if(alive&&request===generation){setOverview(null);setLoadError(true);}}};
+    void refresh();window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);
+    return()=>{alive=false;generation++;window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
+  },[user]);
 
   async function handleLogout() {
     await logout();
     navigate("/login", { replace: true });
   }
 
-  const assessmentPercent = Math.round((MOCK_DATA.assessmentsCompleted / MOCK_DATA.totalAssessments) * 100);
+  const assessmentPercent = overview?.totalAssessments ? Math.round(overview.assessmentsCompleted / overview.totalAssessments * 100) : 0;
   const studentName = user?.displayName?.split(" ")[0] ?? "Student";
 
   return (
     <div className="space-y-8">
+      {loadError&&<p role="alert">Your saved activity could not be loaded. Return to this page or refocus the window to retry. No progress has been changed.</p>}
       {/* ─── Welcome Banner ──────────────────────────────────────────── */}
       {/* Fix #4: Geometric pattern + increased vertical padding */}
       <section
@@ -120,8 +119,8 @@ export function DashboardPage({ title, portalName }: DashboardPageProps) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="type-label">Assessments Completed</p>
-              <p className="mt-0.5 font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">{MOCK_DATA.assessmentsCompleted}/{MOCK_DATA.totalAssessments}</p>
-              <p className="type-caption mt-0.5">{MOCK_DATA.totalAssessments - MOCK_DATA.assessmentsCompleted} remaining</p>
+              <p className="mt-0.5 font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">{overview?.assessmentsCompleted ?? '—'}/{overview?.totalAssessments ?? '—'}</p>
+              <p className="type-caption mt-0.5">{overview?.inProgress ?? '—'} attempts in progress</p>
             </div>
           </div>
         </div>
@@ -136,7 +135,7 @@ export function DashboardPage({ title, portalName }: DashboardPageProps) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="type-label">Next Appointment</p>
-              <p className="mt-0.5 font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">{MOCK_DATA.nextAppointment}</p>
+              <p className="mt-0.5 font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">{overview?.nextAppointment ?? '—'}</p>
             </div>
           </div>
         </div>
@@ -151,7 +150,7 @@ export function DashboardPage({ title, portalName }: DashboardPageProps) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="type-label">Next Check-in</p>
-              <p className="mt-0.5 font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">{MOCK_DATA.nextCheckIn}</p>
+              <p className="mt-0.5 font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">{overview?.nextCheckIn ?? '—'}</p>
             </div>
           </div>
         </div>
@@ -166,7 +165,7 @@ export function DashboardPage({ title, portalName }: DashboardPageProps) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="type-label">Unread Messages</p>
-              <p className="mt-0.5 font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">{MOCK_DATA.unreadMessages}</p>
+              <p className="mt-0.5 font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">{overview?.unreadMessages ?? '—'}</p>
               <p className="type-caption mt-0.5">From your facilitators</p>
             </div>
           </div>
@@ -186,13 +185,14 @@ export function DashboardPage({ title, portalName }: DashboardPageProps) {
                   <p className="type-body mt-1">Complete your assessments to track your wellbeing journey.</p>
                   {/* Fix #3: breakdown line replaces linear bar */}
                   <p className="type-caption mt-2">
-                    {MOCK_DATA.assessmentsCompleted} completed &middot; {MOCK_DATA.inProgress} in progress &middot; {MOCK_DATA.notStarted} not started
+                    {overview?.assessmentsCompleted ?? '—'} completed attempts &middot; {overview?.inProgress ?? '—'} in progress &middot; {overview?.notStarted ?? '—'} published assessments not started
                   </p>
                 </div>
               </div>
               {/* Fix #6: hover lift on button */}
               <button
-                onClick={() => navigate("/student/assessments/rJNot7eBFTElrRXvj1GG")}
+                disabled={!overview?.assessmentId}
+                onClick={() => overview?.assessmentId && navigate('/student/assessments/' + encodeURIComponent(overview.assessmentId))}
                 className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-white shadow-button transition-all duration-150 hover:-translate-y-0.5 hover:bg-[var(--color-primary-light)] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
               >
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">

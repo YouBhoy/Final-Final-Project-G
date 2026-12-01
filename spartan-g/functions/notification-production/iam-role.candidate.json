@@ -1,0 +1,14 @@
+{
+  "title": "Spartan-G Production Notification Pilot",
+  "description": "Proposed server-only notification metadata processing and FCM. No delete, account mutation, Rules, IAM or deployment permissions. Not applied.",
+  "stage": "GA",
+  "includedPermissions": [
+    "cloudmessaging.messages.create",
+    "firebaseauth.users.get",
+    "datastore.databases.get",
+    "datastore.entities.get",
+    "datastore.entities.list",
+    "datastore.entities.create",
+    "datastore.entities.update"
+  ]
+}

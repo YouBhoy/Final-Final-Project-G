@@ -8,6 +8,7 @@ import { stagingRuntime, type HostContext } from './host';
 import { PROJECT, CONTROL, createStagingControl } from './control';
 import { DISCOVERY_CONTROL, type Stamp, type Position } from './message-discovery';
 import { createOutboxIntake, createOutboxReader, OUTBOX_HOSTING_APPROVED } from './outbox-intake';
+import type { HostTarget } from './isolation';
 
 /** Uninstalled factory. No entry, timer or schedule is exported. Runtime flags and
  * public requests cannot override this reviewed source gate. No credential is read
@@ -33,20 +34,26 @@ export function createMessageMetadataReader(db: Firestore) {
     },
   };
 }
-function composeNetlifyMessages(env: Record<string, string | undefined>, context: HostContext) {
-  const initial = stagingRuntime(env, context); // Existing exact site/project/account validation.
+export function composeNetlifyMessages(env: Record<string, string | undefined>, context: HostContext, target?: HostTarget) {
+  const initial = stagingRuntime(env, context, undefined, undefined, target); // Exact reviewed site/project validation.
+  const scopedPilot = target !== undefined;
+  const validWatch = (watch: Record<string, any> | null): watch is Record<string, any> => !!watch && watch.project === PROJECT && watch.enabled === true
+    && typeof watch.studentUid === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(watch.studentUid)
+    && Object.keys(watch).sort().join(',') === (scopedPilot ? 'conversationId,enabled,project,studentUid' : 'enabled,project,studentUid')
+    && (!scopedPilot || (typeof watch.conversationId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(watch.conversationId)));
   const app = getApps().find(a => a.name === 'spartan-notifications-staging');
   if (!app || app.options.projectId !== PROJECT) throw Error('Staging message runtime unavailable');
   const db = getFirestore(app, '(default)'), store = createFirebasePushStore(db), policy = createStagingControl(store);
   const queue = createDurableWork({ enabled: true, store, now: Date.now, async process(work, _cursor, signal) {
     if (work.kind !== 'change' || work.change.collection !== 'messages') throw Error('Message-only work required');
     const watch = await store.get(DISCOVERY_CONTROL);
-    if (watch?.project !== PROJECT || watch.enabled !== true || !await policy.allow(watch.studentUid)) return { next: null };
+    if (!validWatch(watch) || !await policy.allow(watch!.studentUid)) return { next: null };
+    if (scopedPilot && work.change.after?.conversationId !== watch!.conversationId) return { next: null };
     const message = await store.get('messages/' + work.change.documentId);
     const conversation = typeof message?.conversationId === 'string' ? await store.get('conversations/' + message.conversationId) : null;
     if (!Array.isArray(conversation?.participantIds) || conversation.participantIds.length !== 2
       || !conversation.participantIds.includes(watch.studentUid) || !conversation.participantIds.includes(message?.senderId)) return { next: null };
-    const base = stagingRuntime(env, context, undefined, signal).runtime;
+    const base = stagingRuntime(env, context, undefined, signal, target).runtime;
     const runtime = { ...base, async deliver(id: string) {
       const event = await store.get('notification_events/' + id);
       if (event?.recipientUid !== watch.studentUid) return ['suppressed'];
@@ -60,24 +67,28 @@ function composeNetlifyMessages(env: Record<string, string | undefined>, context
   // exported only for prior compatibility tests, not as an event-source fallback.
   const discover = async (signal?: AbortSignal) => {
     const watch = await store.get(DISCOVERY_CONTROL);
-    if (!initial.runtime.enabled || watch?.project !== PROJECT || watch.enabled !== true || typeof watch.studentUid !== 'string'
-      || Object.keys(watch).sort().join(',') !== 'enabled,project,studentUid') return 'disabled' as const;
+    if (!initial.runtime.enabled || !validWatch(watch)) return 'disabled' as const;
     return createOutboxIntake({ enabled: true, project: PROJECT, ownerUid: watch.studentUid, store, now: Date.now, nonce: randomUUID,
       async allow() {
         const [current, control] = await Promise.all([store.get(DISCOVERY_CONTROL), store.get(CONTROL)]);
-        return current?.project === PROJECT && current.enabled === true && current.studentUid === watch.studentUid
+        return validWatch(current) && current!.studentUid === watch!.studentUid && (!scopedPilot || current!.conversationId === watch!.conversationId)
           && control?.visibleRemaining > 0 && await policy.allow(watch.studentUid);
-      }, ...createOutboxReader(db, app), capture: change => queue.change(change),
+      }, ...createOutboxReader(db, app, scopedPilot ? watch!.conversationId : undefined), capture: change => queue.change(change),
     })(signal);
   };
   return { enabled: true as const, discover,
     /** Separate bounded worker. Requires review of its exact queue index; no
      * data scan, index creation or FCM occurs merely by importing this module. */
     async runOne() {
-      const page = await db.collection('notification_rate_limits').where('kind', '==', 'firebase-work-v1').where('state', '==', 'pending')
-        .where('work.kind', '==', 'change').where('work.change.collection', '==', 'messages')
+      const watch = await store.get(DISCOVERY_CONTROL);
+      if (!validWatch(watch) || !await policy.allow(watch!.studentUid)) return 'disabled' as const;
+      let query = db.collection('notification_rate_limits').where('kind', '==', 'firebase-work-v1').where('state', '==', 'pending')
+        .where('work.kind', '==', 'change').where('work.change.collection', '==', 'messages');
+      if (scopedPilot) query = query.where('work.change.after.conversationId', '==', watch!.conversationId);
+      const page = await query
         .where('dueAt', '<=', Date.now()).orderBy('dueAt').orderBy(FieldPath.documentId()).limit(1).get();
-      for (const row of page.docs) await queue.run(row.id.replace(/^firebase_work_/, ''));
+      for (const row of page.docs) return queue.run(row.id.replace(/^firebase_work_/, ''));
+      return 'idle' as const;
     },
   };
 }

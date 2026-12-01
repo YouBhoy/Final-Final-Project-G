@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createBrowserSubmission } from '../../assessment-finalization/browser';
+import { auth, db } from '../../firebase/firebase';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { assessmentService, assessmentOverrideService } from '@spartan-g/shared-services';
 import type { AssessmentDefinitionDocument, AssessmentQuestion, WizardState, AssessmentAnswer } from '@spartan-g/shared-types';
-import { serverTimestamp, Timestamp } from 'firebase/firestore';
+import { Timestamp } from 'firebase/firestore';
 import { WizardProgressBar } from '../../components/assessment/WizardProgressBar';
 import { QuestionCard } from '../../components/assessment/QuestionCard';
 import { ReviewScreen } from '../../components/assessment/ReviewScreen';
@@ -61,8 +63,15 @@ function getSectionForQuestion(id: string): SectionKey | null {
 
 export function AssessmentWizardPage() {
   const { assessmentId } = useParams<{ assessmentId: string }>();
-  const { user } = useAuth();
+  const { user, status } = useAuth();
   const navigate = useNavigate();
+  const actorRef=useRef({user,status});actorRef.current={user,status};
+  const mounted=useRef(false),answersRef=useRef<Record<string,string>>({});
+  const controller=useMemo(()=>createBrowserSubmission({auth,db,
+    enabled:import.meta.env.VITE_ASSESSMENT_FINALIZER_ENABLED,url:import.meta.env.VITE_ASSESSMENT_FINALIZER_URL,
+    current:()=>{const {user:actor,status}=actorRef.current;return actor?{uid:actor.uid,session:actor,ready:mounted.current&&status==='authenticated'&&actor.role==='student'&&document.visibilityState==='visible'}:null;},
+  }),[user]);
+  useEffect(()=>{mounted.current=true;const visibility=()=>controller.synchronize();document.addEventListener('visibilitychange',visibility);return()=>{mounted.current=false;controller.synchronize();document.removeEventListener('visibilitychange',visibility);};},[controller]);
 
   // Data state
   const [assessment, setAssessment] = useState<(AssessmentDefinitionDocument & { id: string }) | null>(null);
@@ -77,6 +86,7 @@ export function AssessmentWizardPage() {
     isSubmitting: false,
     startedAt: new Date(),
   });
+  answersRef.current=wizard.answers;
 
   // Phase control
   const [phase, setPhase] = useState<WizardPhase>('select');
@@ -138,6 +148,7 @@ export function AssessmentWizardPage() {
           }
 
           const restoredAnswers: Record<string, string> = {};
+          controller.bindDraft(existingAttemptId,existingAttempt.draftRevision);
           for (const answer of existingAttempt.answers) {
             restoredAnswers[answer.questionId] = answer.value;
           }
@@ -167,13 +178,16 @@ export function AssessmentWizardPage() {
           }
         } else {
           const newAttemptId = await assessmentService.startAttempt(assessmentId, user.uid);
+          const created=await assessmentService.getAttempt(newAttemptId);
+          if(!created||created.studentId!==user.uid)throw new Error('Assessment access denied.');
+          controller.bindDraft(newAttemptId,created.draftRevision);
 
           if (!cancelled) {
             setAssessment(assessmentData);
             setAttemptId(newAttemptId);
             setWizard({
               currentStep: 0,
-              answers: {},
+              answers: Object.fromEntries(created.answers.map(answer=>[answer.questionId,answer.value])),
               isSubmitting: false,
               startedAt: new Date(),
             });
@@ -236,28 +250,23 @@ export function AssessmentWizardPage() {
 
   const handleAnswer = useCallback(
     async (value: string) => {
-      if (!attemptId || !assessment) return;
+      if (!attemptId || !assessment || wizard.isSubmitting) return;
       const currentQuestion = sectionQuestions[wizard.currentStep];
       if (!currentQuestion) return;
 
+      const snapshot={...answersRef.current,[currentQuestion.id]:value};answersRef.current=snapshot;
       setWizard((prev) => ({
         ...prev,
-        answers: { ...prev.answers, [currentQuestion.id]: value },
+        answers: snapshot,
       }));
 
       try {
-        const now = serverTimestamp() as Timestamp;
-        const answer: AssessmentAnswer = {
-          questionId: currentQuestion.id,
-          value,
-          answeredAt: now,
-        };
-        await assessmentService.saveAnswer(attemptId, answer);
+        await controller.queueDraft(attemptId, snapshot);
       } catch (err) {
-        console.error("saveAnswer failed:", err);
+        if(mounted.current)setSubmissionError('Your latest answers remain on this screen. Saving was not confirmed; check your connection or reopen the saved draft after a session conflict.');
       }
     },
-    [attemptId, assessment, sectionQuestions, wizard.currentStep],
+    [attemptId, assessment, sectionQuestions, wizard.currentStep, wizard.isSubmitting, controller],
   );
 
   const handlePrevious = useCallback(() => {
@@ -339,14 +348,15 @@ export function AssessmentWizardPage() {
             answeredAt: now,
           }));
 
-        await assessmentService.submitAttempt(attemptId, finalAnswers);
-        setIsSubmitted(true);
+        const actor=user;
+        await assessmentService.submitAttempt(attemptId, finalAnswers,()=>controller.submit(attemptId,wizard.answers));
+        if(mounted.current&&actorRef.current.user===actor)setIsSubmitted(true);
     } catch (err) {
       setSubmissionError(err instanceof Error ? err.message : 'Failed to submit assessment');
     } finally {
       setWizard((prev) => ({ ...prev, isSubmitting: false }));
     }
-  }, [attemptId, sortedAllQuestions, wizard.answers]);
+  }, [attemptId, sortedAllQuestions, wizard.answers, controller, user]);
 
   // ─── Loading ─────────────────────────────────────────────
   if (isLoading) {

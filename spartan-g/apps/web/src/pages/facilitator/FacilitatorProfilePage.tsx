@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { profileRepository } from '@spartan-g/shared-services';
 import { useAuth } from '../../hooks/useAuth';
-import { Gender } from '@spartan-g/shared-types';
+import { Gender, type ProfileDocument } from '@spartan-g/shared-types';
 import { Button } from '../../components/ui/Button';
 
 const GENDER_OPTIONS: { value: Gender; label: string }[] = [
@@ -60,7 +60,9 @@ export function FacilitatorProfilePage() {
         ...profile,
         gender: profile.gender || undefined,
       };
-      await profileRepository.update(user.uid, dataToSave);
+      const existing=await profileRepository.getById(user.uid);
+      if(existing)await profileRepository.update(user.uid, dataToSave);
+      else await profileRepository.create(user.uid,{...dataToSave,gender:profile.gender||'prefer_not_to_say',uid:user.uid} as ProfileDocument);
       setSuccess(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save profile');

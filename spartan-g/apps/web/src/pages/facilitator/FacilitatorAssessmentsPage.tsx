@@ -24,15 +24,14 @@ export function FacilitatorAssessmentsPage() {
         setLoading(true);
         setError(null);
 
-        // Fetch all assessment definitions from the assessments collection
-        // Facilitators can read all documents per the Firestore rules
-        const { getDocs, query, orderBy, collection } = await import("firebase/firestore");
+        // Published definitions match the facilitator's authorized Rules query.
+        const { getDocs, query, orderBy, collection, where } = await import("firebase/firestore");
         const { getFirestoreDb } = await import(
           "@spartan-g/shared-services/src/firebase/firestore"
         );
 
         const db = getFirestoreDb();
-        const q = query(collection(db, "assessments"), orderBy("title", "asc"));
+        const q = query(collection(db, "assessments"), where('isPublished','==',true), orderBy("title", "asc"));
         const snapshot = await getDocs(q);
 
         if (!cancelled) {

@@ -1,0 +1,12 @@
+{
+  "name": "spartan-g-hosted-notifications-disabled",
+  "version": "0.0.0-disabled.20261106",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "12.7.0"
+  }
+}

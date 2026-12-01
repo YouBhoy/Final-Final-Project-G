@@ -96,14 +96,16 @@ export function createOutboxIntake(ports: {
 }
 
 /** Projection only. The host must still attest the exact staging Admin app. */
-export function createOutboxReader(db: Firestore, app: App) {
+export function createOutboxReader(db: Firestore, app: App, conversationId?: string) {
   if (app.options.projectId !== PROJECT || db !== getFirestore(app, '(default)') || db.databaseId !== '(default)') throw Error('Outbox database mismatch');
+  if (conversationId !== undefined && !/^[A-Za-z0-9_-]{1,128}$/.test(conversationId)) throw Error('Invalid pilot conversation');
+  const source = () => conversationId === undefined ? db.collection(MESSAGE_OUTBOX_COLLECTION) : db.collection(MESSAGE_OUTBOX_COLLECTION).where('conversationId', '==', conversationId);
   const stamp = (v: Timestamp): Stamp => ({ seconds: v.seconds, nanoseconds: v.nanoseconds });
   return {
-    async serverTime() { return stamp((await db.collection(MESSAGE_OUTBOX_COLLECTION).limit(1).select('createdAt').get()).readTime); },
+    async serverTime() { return stamp((await source().limit(1).select('createdAt').get()).readTime); },
     async page(after: Cursor | null, until: Stamp, limit: number) {
       if (!Number.isInteger(limit) || limit < 1 || limit > 20 || !validStamp(until)) throw Error('Invalid outbox query');
-      let query = db.collection(MESSAGE_OUTBOX_COLLECTION).where('createdAt', '<', new Timestamp(until.seconds, until.nanoseconds))
+      let query = source().where('createdAt', '<', new Timestamp(until.seconds, until.nanoseconds))
         .orderBy('createdAt').orderBy(FieldPath.documentId()).select('schemaVersion', 'kind', 'messageId', 'conversationId', 'senderId', 'createdAt').limit(limit);
       if (after) query = query.startAfter(new Timestamp(after.createdAt.seconds, after.createdAt.nanoseconds), after.id);
       return (await query.get()).docs.map(d => { const row = d.data(); if (!(row.createdAt instanceof Timestamp)) throw Error('Timestamp required');

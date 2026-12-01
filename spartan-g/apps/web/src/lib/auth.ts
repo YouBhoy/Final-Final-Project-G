@@ -7,9 +7,9 @@ import {
   type User,
   updateProfile,
 } from "firebase/auth";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, getDoc, writeBatch, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebase/firebase";
-import type { Role, AuthSession } from "@spartan-g/shared-types";
+import { ALL_CAMPUSES, type Campus, type Role, type AuthSession } from "@spartan-g/shared-types";
 
 /**
  * Firebase Authentication implementation.
@@ -21,8 +21,11 @@ export async function registerUser(
   password: string,
   firstName: string,
   lastName: string,
-  role: Role = "student"
+  role: Role = "student",
+  campus?: Campus,
 ): Promise<AuthSession> {
+  if(role!=='student')throw new Error('Staff accounts must be provisioned by an administrator.');
+  if(!campus||!ALL_CAMPUSES.includes(campus))throw new Error('Please select your campus.');
   // Create Firebase Auth user
   const { user } = await createUserWithEmailAndPassword(auth, email, password);
 
@@ -35,12 +38,16 @@ export async function registerUser(
     email,
     displayName: `${firstName} ${lastName}`,
     role,
+    campus,
     isActive: true,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
-  await setDoc(doc(db, "users", user.uid), userDoc);
+  const batch=writeBatch(db);
+  batch.set(doc(db,'users',user.uid),userDoc);
+  batch.set(doc(db,'profiles',user.uid),{uid:user.uid,campus,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  await batch.commit();
 
   return {
     uid: user.uid,
@@ -48,6 +55,7 @@ export async function registerUser(
     emailVerified: user.emailVerified,
     role,
     displayName: userDoc.displayName,
+    campus,
   };
 }
 
@@ -67,7 +75,7 @@ export async function loginUser(
 
   const userData = userDoc.data();
 
-  if (!userData.isActive) {
+  if (auth.currentUser!==user || !userData.isActive || !['student','facilitator','super_admin'].includes(userData.role)) {
     throw new Error("Account is deactivated");
   }
 
@@ -89,12 +97,18 @@ export async function resetPassword(email: string): Promise<void> {
 }
 
 export function onAuthChange(
-  callback: (user: AuthSession | null) => void
+  callback: (user: AuthSession | null) => void,
+  pending:()=>void=()=>{},
 ): () => void {
-  return onAuthStateChanged(auth, async (firebaseUser) => {
-    if (firebaseUser) {
+  let generation=0,active=true;
+  const unsubscribe=onAuthStateChanged(auth, async (firebaseUser) => {
+    const request=++generation;pending();
+    const current=()=>active&&request===generation&&auth.currentUser===firebaseUser;
+    try{
+    if (firebaseUser && !firebaseUser.isAnonymous) {
       // Get user profile from Firestore
       const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
+      if(!current())return;
 
       if (!userDoc.exists()) {
         callback(null);
@@ -103,7 +117,7 @@ export function onAuthChange(
 
       const userData = userDoc.data();
 
-      if (!userData.isActive) {
+      if (!userData.isActive || !['student','facilitator','super_admin'].includes(userData.role)) {
         callback(null);
         return;
       }
@@ -116,9 +130,11 @@ export function onAuthChange(
         displayName: firebaseUser.displayName ?? userData.displayName,
       });
     } else {
-      callback(null);
+      if(current())callback(null);
     }
+    }catch{if(current())callback(null);}
   });
+  return()=>{active=false;generation++;unsubscribe();};
 }
 
 export function getRoleRedirect(role: Role): string {

@@ -1,0 +1,12 @@
+# Isolated, disabled API candidate only. Do not deploy from the repository root.
+[build]
+  publish = "public"
+[functions]
+  directory = "functions"
+  node_bundler = "esbuild"
+  external_node_modules = ["firebase-admin"]
+[build.environment]
+  NODE_VERSION = "22"
+  AWS_LAMBDA_JS_RUNTIME = "nodejs22.x"
+# Runtime settings belong to the approved site's published context. No secrets
+# or activation flags here; workers-hosted is deliberately excluded.

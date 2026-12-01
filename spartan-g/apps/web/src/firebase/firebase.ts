@@ -1,4 +1,4 @@
-import { initializeApp } from "firebase/app";
+import { initializeApp, getApps } from "firebase/app";
 import { getAuth, connectAuthEmulator } from "firebase/auth";
 import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 import { getStorage, connectStorageEmulator } from "firebase/storage";
@@ -13,7 +13,9 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
-const app = initializeApp(firebaseConfig);
+const existing = getApps().find(candidate => candidate.name === '[DEFAULT]');
+if (existing && existing.options.projectId !== firebaseConfig.projectId) throw new Error('Firebase project mismatch.');
+const app = existing ?? initializeApp(firebaseConfig);
 
 const auth = getAuth(app);
 const db = getFirestore(app);

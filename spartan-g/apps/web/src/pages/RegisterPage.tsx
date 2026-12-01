@@ -5,7 +5,7 @@ import { Input } from "../components/ui/Input";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../hooks/useAuth";
 import { getRoleRedirect } from "../lib/auth";
-import type { RegisterFormData, Role } from "@spartan-g/shared-types";
+import { ALL_CAMPUSES, CAMPUS_LABELS, type RegisterFormData, type Role } from "@spartan-g/shared-types";
 
 export function RegisterPage() {
   const { register, user, error, clearError } = useAuth();
@@ -54,6 +54,7 @@ export function RegisterPage() {
       errors.confirmPassword = "Passwords do not match";
     }
 
+    if(!formData.campus)errors.campus='Please select your campus';
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   }
@@ -138,13 +139,20 @@ export function RegisterPage() {
           className="focus:!border-[var(--auth-primary)] focus:!ring-[var(--auth-primary)]"
         />
 
+        <label className="block text-sm font-medium">Campus
+          <select aria-label="Campus" value={formData.campus??''} onChange={e=>handleChange('campus',e.target.value)} className="mt-1 w-full rounded-lg border p-3">
+            <option value="">Select your campus</option>{ALL_CAMPUSES.map(campus=><option key={campus} value={campus}>{CAMPUS_LABELS[campus]}</option>)}
+          </select>
+          {formErrors.campus&&<span role="alert">{formErrors.campus}</span>}
+        </label>
+        <p className="text-sm">Student registration only. Staff accounts are managed by an administrator.</p>
         {/* Role selector */}
         <div className="space-y-1">
           <label className="block text-sm font-medium text-gray-700">
             I am a
           </label>
           <div className="grid grid-cols-2 gap-3">
-            {(["student", "facilitator"] as Role[]).map((role) => (
+            {(["student"] as Role[]).map((role) => (
               <button
                 key={role}
                 type="button"
