@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { uuid } from 'expo-modules-core';
 import { getFunctions, httpsCallable, type Functions } from 'firebase/functions';
 import { env } from '@spartan-g/shared-services/src/config/env';

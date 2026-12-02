@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { uuid } from 'expo-modules-core';
 import { GARDEN_PRODUCTION_PROJECT } from '@spartan-g/shared-services/src/config/garden-backend';
 import { getFirebaseAuth } from '@spartan-g/shared-services/src/firebase/auth';
