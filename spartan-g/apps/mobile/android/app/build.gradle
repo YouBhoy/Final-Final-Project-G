@@ -94,7 +94,7 @@ def releaseSigningEnvironment = [
     keyPassword: providers.environmentVariable('SPARTAN_RELEASE_KEY_PASSWORD').orNull,
 ]
 // Public certificate identity, not private key material.
-def expectedReleaseCertificateSha256 = 'd0ae97095e6dc78dfe83f1f60c02e9eb40b67b28810a592be8b6a0a368e4433f'
+def expectedReleaseCertificateSha256 = '6108e8612002913a98244714aacd68588a84783b428b4599ade417f315bd7371'
 
 android {
     ndkVersion rootProject.ext.ndkVersion
