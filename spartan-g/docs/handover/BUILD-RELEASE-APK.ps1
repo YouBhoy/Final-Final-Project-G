@@ -45,8 +45,16 @@ if ($javaCandidates.Count -eq 0) {
 
 $env:JAVA_HOME = $javaCandidates[0].Path
 $env:Path = (Join-Path $env:JAVA_HOME 'bin') + ';' + $env:Path
-$javaVersion = (& (Join-Path $env:JAVA_HOME 'bin\java.exe') -version 2>&1 | Out-String)
-if ($javaVersion -notmatch 'version "21(?:\.|")') {
+$previousErrorActionPreference = $ErrorActionPreference
+try {
+    $ErrorActionPreference = 'Continue'
+    $javaVersion = (& (Join-Path $env:JAVA_HOME 'bin\java.exe') -version 2>&1 | Out-String)
+    $javaExitCode = $LASTEXITCODE
+}
+finally {
+    $ErrorActionPreference = $previousErrorActionPreference
+}
+if ($javaExitCode -ne 0 -or $javaVersion -notmatch 'version "21(?:\.|")') {
     throw 'The selected Temurin installation is not JDK 21.'
 }
 
