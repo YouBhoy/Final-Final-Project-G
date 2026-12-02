@@ -13,8 +13,7 @@ import {
   Image,
   Pressable,
   Dimensions,
-  type NativeSyntheticEvent,
-  type TextInputFocusEventData,
+  type FocusEvent,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { MobileAuthStackParamList } from '@spartan-g/shared-types';
@@ -159,7 +158,7 @@ export function RegisterScreen({ navigation }: Props) {
   const scrollViewRef = useRef<ScrollView>(null);
 
   const scrollToFocusedField = useCallback(
-    (e: NativeSyntheticEvent<TextInputFocusEventData>) => {
+    (e: FocusEvent) => {
       const node = e.nativeEvent.target;
       const responder = scrollViewRef.current?.getScrollResponder() as
         | {
