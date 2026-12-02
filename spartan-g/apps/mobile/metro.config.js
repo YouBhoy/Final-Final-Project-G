@@ -1,4 +1,5 @@
 const { getDefaultConfig } = require('expo/metro-config');
+const path = require('path');
 const config = getDefaultConfig(__dirname);
 const { gardenResolution } = require('./garden-module-resolver.cjs');
 const { aiResolution, readAiMode } = require('./ai-module-resolver.cjs');
@@ -10,11 +11,20 @@ const presentationMode = presentation.mode(process.env.SPARTAN_PRESENTATION_PROF
 const { productionNotificationResolution } = require('./production-notifications/resolver.cjs');
 if (presentationMode && (androidProfile !== 'production' || aiMode !== 'disabled')) throw new Error('Presentation requires the production profile with AI disabled.');
 if (androidProfile === 'staging-v25' && aiMode !== 'disabled') throw new Error('Staging AI must remain disabled.');
+const mobileReactPackages = new Map([
+  ['react', path.resolve(__dirname, 'node_modules/react')],
+  ['react-dom', path.resolve(__dirname, 'node_modules/react-dom')],
+  ['react-native', path.resolve(__dirname, 'node_modules/react-native')],
+]);
 const previousResolver = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const packageName = [...mobileReactPackages.keys()].find(name => moduleName === name || moduleName.startsWith(`${name}/`));
+  const resolvedName = packageName
+    ? path.join(mobileReactPackages.get(packageName), moduleName.slice(packageName.length + 1))
+    : moduleName;
   const resolution = previousResolver
-    ? previousResolver(context, moduleName, platform)
-    : context.resolveRequest(context, moduleName, platform);
+    ? previousResolver(context, resolvedName, platform)
+    : context.resolveRequest(context, resolvedName, platform);
   return presentation.resolution(productionNotificationResolution(stagingResolution(
     aiResolution(gardenResolution(resolution, context, platform, process.env.EXPO_PUBLIC_SPARTAN_LOCAL_FIREBASE), context, platform, aiMode),
     context, platform, androidProfile,
@@ -25,13 +35,11 @@ if (androidProfile === 'staging-v25') config.cacheVersion += '-android-staging-v
 if (presentationMode) config.cacheVersion += `-${presentation.PROFILE}`;
 if (androidProfile === 'staging-v25' || presentationMode) {
   // Expo's mobile server root must still see shared packages and hoisted modules.
-  const path = require('path');
   config.watchFolders = [...new Set([...config.watchFolders,
     path.resolve(__dirname, '../../packages'), path.resolve(__dirname, '../../node_modules')])];
 }
 if (process.env.EXPO_PUBLIC_SPARTAN_LOCAL_FIREBASE === '1') {
   const { FileStore } = require('metro-cache');
-  const path = require('node:path');
   const os = require('node:os');
   config.cacheVersion = `spartan-local-garden-ai-separated-v4-${aiMode}`;
   config.cacheStores = [new FileStore({ root: path.join(os.tmpdir(), 'spartan-local-garden-metro-cache') })];
