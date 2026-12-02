@@ -111,6 +111,7 @@ android {
         versionName "1.0.0"
         // Only the reviewed, contract-bound init script enables private capture.
         buildConfigField 'boolean', 'SPARTAN_PRIVATE_DOCUMENTATION', 'false'
+        buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
         manifestPlaceholders['spartangApplicationLabel'] = '@string/app_name'
     }
     signingConfigs {
