@@ -1,4 +1,4 @@
-const palette = ['#ffffff', '#ffb4b4', '#ffd699', '#a7f3c0', '#c9ddff'];
+const palette = ['#7a0c16', '#c87880', '#557896', '#4d8a68', '#8e8382'];
 
 export interface AnalyticsChartRow { label: string; value: number; detail?: string; color?: string }
 
@@ -24,7 +24,7 @@ export function AnalyticsDonut({ title, rows, completionValue }: { title: string
     </div>
     <ul className="min-w-[12rem] flex-1 space-y-2 text-sm" aria-label={`${title} values`}>
       {visible.map((row, index) => <li key={row.label} className="flex items-start justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2 text-gray-600"><span aria-hidden="true" className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color ?? palette[index % palette.length], border: row.color === 'rgba(255,255,255,.22)' ? '1px solid rgba(255,255,255,.75)' : undefined }} />{row.label}</span>
+        <span className="flex min-w-0 items-center gap-2 text-gray-600"><span aria-hidden="true" className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color ?? palette[index % palette.length] }} />{row.label}</span>
         <span className="shrink-0 text-right font-semibold tabular-nums text-gray-800">{row.value.toLocaleString()} · {Math.round(row.value / total * 100)}%{row.detail ? <span className="block text-xs font-normal text-gray-500">{row.detail}</span> : null}</span>
       </li>)}
     </ul>
@@ -46,12 +46,12 @@ export function AnalyticsLineChart({ title, rows }: { title: string; rows: { lab
   const labelStride = Math.max(1, Math.ceil(points.length / 10));
   return <figure aria-label={title}>
     <svg className="sd-line-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title}: ${safeRows.map(row => `${row.label}, ${row.value}`).join('; ')}`}>
-      <line x1={left} y1={bottom} x2={right} y2={bottom} stroke="rgba(255,255,255,.5)" strokeWidth="1" />
-      <line x1={left} y1={top} x2={left} y2={bottom} stroke="rgba(255,255,255,.5)" strokeWidth="1" />
-      <polyline points={points.map(point => `${point.x},${point.y}`).join(' ')} fill="none" stroke="#ffb4b4" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <line x1={left} y1={bottom} x2={right} y2={bottom} stroke="#c9bfbd" strokeWidth="1" />
+      <line x1={left} y1={top} x2={left} y2={bottom} stroke="#c9bfbd" strokeWidth="1" />
+      <polyline points={points.map(point => `${point.x},${point.y}`).join(' ')} fill="none" stroke="#7a0c16" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
       {points.map(point => <circle key={point.label} cx={point.x} cy={point.y} r="5" fill="#fff" stroke="#7a0c16" strokeWidth="2"><title>{point.label}: {point.value}</title></circle>)}
       {points.map((point, index) => index % labelStride === 0 || index === points.length - 1
-        ? <text key={point.label + '-label'} x={point.x} y={bottom + 23} textAnchor="middle" fontSize="11" fill="#786f6a">{/^\d{4}-\d{2}$/.test(point.label) ? new Date(`${point.label}-01T12:00:00`).toLocaleDateString('en-US', { month: 'short' }) : point.label}</text> : null)}
+        ? <text key={point.label + '-label'} x={point.x} y={bottom + 23} textAnchor="middle" fontSize="11" fill="#595253">{/^\d{4}-\d{2}$/.test(point.label) ? new Date(`${point.label}-01T12:00:00`).toLocaleDateString('en-US', { month: 'short' }) : point.label}</text> : null)}
     </svg>
     <figcaption className="sr-only">{safeRows.map(row => `${row.label}: ${row.value}`).join(', ')}</figcaption>
   </figure>;

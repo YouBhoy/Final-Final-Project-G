@@ -1,6 +1,59 @@
-
-.fw-page{color:var(--color-text)}.fw-page h1{font:400 36px/1.2 Georgia,serif!important;letter-spacing:-.8px;margin-bottom:12px}.fw-page h2{font:400 26px/1.25 Georgia,serif!important}.fw-page .bg-white{background:var(--color-surface)}.fw-page .shadow-sm{box-shadow:none}.fw-page .border{border-color:var(--color-border)}.fw-page .rounded-lg{border-radius:16px}.fw-page .text-gray-900{color:var(--color-text)}.fw-page .text-gray-500,.fw-page .text-gray-600{color:var(--color-text-secondary)}.fw-page .text-gray-400{color:var(--color-text-muted)}.fw-page button{cursor:pointer;min-height:40px}.fw-page button:disabled{opacity:.55;cursor:wait}.fw-page :is(button,input,textarea,select):focus-visible{outline:2px solid #fff;outline-offset:2px}.fw-page input,.fw-page textarea{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.3);border-radius:12px;font-size:16px}.fw-page input{min-height:44px}.fw-page button:hover:not(:disabled){filter:brightness(1.08)}
-.fw-hours>div>div{padding:32px}.fw-hours .space-y-3>div{padding:18px;gap:18px}.fw-hours button[aria-pressed]{min-height:44px;min-width:44px;flex-shrink:0;border-radius:12px}.fw-hours button[aria-pressed=true]{background:#fff;border-color:#fff;color:#7a0c16}.fw-hours button[aria-pressed=false]{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.45)}.fw-hours .space-y-3>div>span:first-of-type{font-size:16px;min-width:100px}.fw-hours input[type=time]{max-width:150px;padding:8px}.fw-hours .space-y-3>div>div{flex-wrap:wrap}.fw-hours>div>div>p{max-width:600px;font-size:16px;line-height:1.7}
-.fw-appointments .bg-white.p-6{padding:26px;border:1px solid var(--color-border);border-radius:24px}.fw-appointments .space-y-3>div.border,.fw-appointments .space-y-2>div.border{padding:16px}.fw-appointments .space-y-3>div.border>div:first-child{gap:18px}.fw-appointments button{padding-left:15px;padding-right:15px}.fw-appointments .fixed>div{max-height:90dvh;overflow:auto}.fw-appointments .fixed{padding:16px}
-.fw-inbox{display:grid;grid-template-columns:310px minmax(0,1fr);height:calc(100dvh - 125px);min-height:480px;overflow:hidden}.fw-conversation-list{display:flex;flex-direction:column;min-height:0}.fw-conversation-list>div:first-child{padding:24px}.fw-conversation-list h1{font-size:29px!important}.fw-caption{font-size:13px;line-height:1.6}.fw-thread{display:flex;flex-direction:column;min-width:0;min-height:0}.fw-thread>div.border-b{padding:20px 24px}.fw-thread textarea{border-radius:12px;padding:14px}.fw-thread .w-20.h-20{width:48px;height:48px}.fw-back{display:none;text-decoration:underline;text-underline-offset:4px;margin-bottom:10px}.fw-thread .text-center p{line-height:1.8}.fw-conversation-list button{min-height:64px}
-@media(max-width:1100px){.fw-inbox{grid-template-columns:260px minmax(0,1fr)}}@media(max-width:760px){.fw-page h1{font-size:30px!important}.fw-hours>div>div{padding:20px}.fw-hours .space-y-3>div{flex-wrap:wrap;padding:15px;gap:12px}.fw-hours .space-y-3>div>div{flex-basis:100%}.fw-hours input[type=time]{max-width:125px}.fw-inbox{display:block;height:calc(100dvh - 115px);min-height:450px}.fw-conversation-list,.fw-thread{height:100%;border-right:0}.fw-inbox:not(.has-conversation) .fw-thread{display:none}.fw-inbox.has-conversation .fw-conversation-list{display:none}.fw-back{display:inline-flex;align-items:center}.fw-appointments .bg-white.p-6{padding:20px}.fw-appointments .flex.justify-between{flex-wrap:wrap;gap:12px}}
+.fw-page { color:var(--color-text); }
+.fw-page h1 { margin-bottom:12px; font:500 36px/1.2 var(--font-heading); letter-spacing:-.4px; }
+.fw-page h2 { font:500 26px/1.25 var(--font-heading); }
+.fw-page .bg-white { background:var(--color-surface); }
+.fw-page .shadow-sm { box-shadow:none; }
+.fw-page .border { border-color:var(--color-border); }
+.fw-page .rounded-lg { border-radius:var(--role-radius,12px); }
+.fw-page .text-gray-900 { color:var(--color-text); }
+.fw-page .text-gray-500,.fw-page .text-gray-600 { color:var(--color-text-secondary); }
+.fw-page .text-gray-400 { color:var(--color-text-muted); }
+.fw-page button { cursor:pointer; min-height:40px; }
+.fw-page button:disabled { opacity:.55; cursor:wait; }
+.fw-page :is(button,input,textarea,select):focus-visible { outline:3px solid #245277; outline-offset:2px; }
+.fw-page input,.fw-page textarea { background:#fff; color:var(--color-text); border-color:#b8adae; border-radius:10px; font-size:16px; }
+.fw-page input { min-height:44px; }
+.fw-page button:hover:not(:disabled) { filter:brightness(.97); }
+.fw-hours>div>div { padding:32px; }
+.fw-hours .space-y-3>div { padding:18px; gap:18px; }
+.fw-hours button[aria-pressed] { min-height:44px; min-width:44px; flex-shrink:0; border-radius:10px; }
+.fw-hours button[aria-pressed=true] { background:#fbedee; border-color:var(--brand-crimson); color:var(--brand-crimson); }
+.fw-hours button[aria-pressed=false] { background:#fff; border-color:var(--border-default); color:var(--text-secondary); }
+.fw-hours .space-y-3>div>span:first-of-type { font-size:16px; min-width:100px; }
+.fw-hours input[type=time] { max-width:150px; padding:8px; }
+.fw-hours .space-y-3>div>div { flex-wrap:wrap; }
+.fw-hours>div>div>p { max-width:600px; font-size:16px; line-height:1.7; }
+.fw-appointments .bg-white.p-6 { padding:26px; border:1px solid var(--color-border); border-radius:var(--role-radius,12px); }
+.fw-appointments .space-y-3>div.border,.fw-appointments .space-y-2>div.border { padding:16px; }
+.fw-appointments .space-y-3>div.border>div:first-child { gap:18px; }
+.fw-appointments button { padding-left:15px; padding-right:15px; }
+.fw-appointments .fixed>div { max-height:90dvh; overflow:auto; }
+.fw-appointments .fixed { padding:16px; }
+.fw-inbox { display:grid; grid-template-columns:310px minmax(0,1fr); height:calc(100dvh - 125px); min-height:480px; overflow:hidden; border:1px solid var(--color-border); border-radius:var(--role-radius,12px); background:#fff; box-shadow:var(--shadow-card); }
+.fw-conversation-list { display:flex; flex-direction:column; min-height:0; background:#fff; }
+.fw-conversation-list>div:first-child { padding:24px; border-bottom:1px solid var(--color-border); }
+.fw-conversation-list h1 { font-size:29px; }
+.fw-caption { color:var(--color-text-secondary); font-size:13px; line-height:1.6; }
+.fw-thread { display:flex; flex-direction:column; min-width:0; min-height:0; border-left:1px solid var(--color-border); background:#faf7f5; }
+.fw-thread>div.border-b { padding:20px 24px; }
+.fw-thread textarea { border-radius:10px; padding:14px; }
+.fw-thread .w-20.h-20 { width:48px; height:48px; }
+.fw-back { display:none; margin-bottom:10px; text-decoration:underline; text-underline-offset:4px; }
+.fw-thread .text-center p { line-height:1.8; }
+.fw-conversation-list button { min-height:64px; }
+@media(max-width:1100px) { .fw-inbox { grid-template-columns:260px minmax(0,1fr); } }
+@media(max-width:760px) {
+  .fw-page h1 { font-size:30px; }
+  .fw-hours>div>div { padding:20px; }
+  .fw-hours .space-y-3>div { flex-wrap:wrap; padding:15px; gap:12px; }
+  .fw-hours .space-y-3>div>div { flex-basis:100%; }
+  .fw-hours input[type=time] { max-width:125px; }
+  .fw-inbox { display:block; height:calc(100dvh - 115px); min-height:450px; }
+  .fw-conversation-list,.fw-thread { height:100%; border-right:0; }
+  .fw-inbox:not(.has-conversation) .fw-thread { display:none; }
+  .fw-inbox.has-conversation .fw-conversation-list { display:none; }
+  .fw-thread { border-left:0; }
+  .fw-back { display:inline-flex; align-items:center; }
+  .fw-appointments .bg-white.p-6 { padding:20px; }
+  .fw-appointments .flex.justify-between { flex-wrap:wrap; gap:12px; }
+}

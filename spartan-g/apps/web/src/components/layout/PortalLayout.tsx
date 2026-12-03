@@ -1,27 +1,23 @@
-import "../../styles/student-warm.css";
-import "../../styles/staff-warm.css";
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { Sidebar, type NavItem } from "./Sidebar";
+import { type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import type { NavItem } from "./navTypes";
 import { Header } from "./Header";
-import { TopNav } from "./TopNav";
 import { useMessageDelivery } from "../../hooks/useMessageDelivery";
+import { RoleStripe } from "../ui/RoleStripe";
+import { useFacilitatorDashboard } from "../../hooks/useFacilitatorDashboard";
 
 interface PortalLayoutProps {
   /** The display name of the portal, shown in the header (e.g. "Student Portal"). */
   portalName: string;
   /** Short tagline shown beneath the portal name in the header. */
   portalTagline?: string;
-  /** Items rendered inside the sidebar. */
+  /** Items rendered in the shared role navigation menu. */
   navItems: NavItem[];
   /**
-   * Where the navigation lives.
-   *  - "side" (default): fixed left sidebar on desktop.
-   *  - "top": horizontal bar above the page content on large screens.
-   * On smaller screens both use the slide-in drawer opened from the Header.
+   * Legacy placement hint used by layouts that still render a sidebar or top nav.
+   * Student and Facilitator use the shared header menu at every width.
    */
   navPlacement?: "side" | "top";
-  /** Decorative photo behind portal content; defaults to the shared campus background. */
-  backgroundImage?: string;
   /** The page content. */
   children: ReactNode;
 }
@@ -30,72 +26,49 @@ interface PortalLayoutProps {
  * PortalLayout is the reusable shell for role-based portals (Student, Facilitator, Admin).
  *
  * It is composed of:
- *  - a fixed Sidebar with role-specific navigation (visible on desktop, hidden on mobile)
- *  - a slide-in drawer version of the same Sidebar for mobile (controlled by Header)
+ *  - the shared header navigation menu for each role
  *  - a top Header with the current user, role badge, and logout
  *  - a main content area that renders the matched route
  *
  * Responsive behavior:
- *  - On mobile (< md), the desktop sidebar is hidden and the Header shows a hamburger that opens a drawer.
- *  - On tablet/desktop (>= md), the sidebar is fixed to the left edge and the content is offset with left padding.
+ *  - Navigation is available from the shared header menu at every viewport.
  */
 export function PortalLayout({
   portalName,
   portalTagline,
   navItems,
   navPlacement = "side",
-  backgroundImage = '/campus-background.jpg',
   children,
 }: PortalLayoutProps) {
-  const [mobileOpen, setMobileOpen] = useState(false);
   // Marks incoming chat messages as delivered on any portal page (students and facilitators).
   useMessageDelivery();
-  const topNav = navPlacement === "top";
   const studentPortal = navItems.some(item=>item.to.startsWith("/student/"));
-  // The drawer is the fallback wherever the permanent nav isn't shown.
-  const drawerHideClass = topNav ? "lg:hidden" : "md:hidden";
-
+  const facilitatorPortal = navItems.some(item=>item.to.startsWith("/facilitator/"));
+  const adminPortal = !studentPortal && !facilitatorPortal;
+  const role = facilitatorPortal ? "facilitator" : studentPortal ? "student" : "admin";
+  const facilitatorDashboard = useFacilitatorDashboard();
+  const layoutNavItems = facilitatorPortal ? navItems.map(item => ({
+    ...item,
+    count: item.label === "Risk Alerts"
+      ? (facilitatorDashboard.data?.riskSummary?.high ?? 0) + (facilitatorDashboard.data?.riskSummary?.medium ?? 0) + (facilitatorDashboard.data?.riskSummary?.low ?? 0)
+      : item.label === "Messages" ? facilitatorDashboard.data?.unreadTotal ?? 0 : item.count,
+  })) : navItems;
   return (
-    <div
-      className={`portal-glass-theme min-h-screen ${studentPortal ? "student-portal-warm" : "staff-portal-warm"}`}
-      style={{ "--portal-photo-url": `url("${backgroundImage}")` } as CSSProperties}
-    >
-      <div className="portal-glass-background" aria-hidden="true" />
-      {/* Desktop sidebar (fixed, full height) — side placement only */}
-      {!topNav && (
-        <div className="z-20 hidden md:flex md:fixed md:inset-y-0 md:left-0 md:w-64 md:flex-col">
-          <Sidebar portalName={portalName} items={navItems} />
-        </div>
-      )}
-
-      {/* Mobile drawer */}
-      <div
-        className={`${drawerHideClass} fixed inset-0 z-40 ${
-          mobileOpen ? "" : "pointer-events-none"
-        }`}
-        aria-hidden={!mobileOpen}
-      >
-        {/* Backdrop */}
-        <div className={`absolute inset-0 bg-[var(--color-text)]/50 transition-opacity duration-200 ${mobileOpen ? "opacity-100" : "opacity-0"}`}
-          onClick={() => setMobileOpen(false)}
-        />
-        <div className={`absolute inset-y-0 left-0 w-64 transform bg-[var(--color-surface)] shadow-dropdown transition-transform duration-200 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}>
-          <Sidebar portalName={portalName} items={navItems} onNavigate={() => setMobileOpen(false)} />
-        </div>
-      </div>
-
-      {/* Content column — offset on desktop to make room for the fixed sidebar */}
-      <div className={`portal-glass-content relative z-10 isolate min-h-screen ${topNav ? "" : "md:ml-64"}`}>
+    <div className="portal-theme min-h-screen" data-role={role}>
+      <div className="portal-content relative min-h-screen">
         <Header
           portalName={portalName}
           portalTagline={portalTagline}
           navPlacement={navPlacement}
-          onMenuClick={() => setMobileOpen(true)}
+          portalNavigationItems={layoutNavItems}
+          portalNavigationRole={role}
         />
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          {topNav && <TopNav items={navItems} className="glass student-glass portal-glass-nav mb-6 hidden lg:block" />}
+        <RoleStripe role={role} />
+        <main className={`mx-auto w-full ${adminPortal ? "max-w-[1440px]" : "max-w-7xl"} px-4 py-6 sm:px-6 lg:px-8${studentPortal ? " student-page-main" : ""}`}>
           {children}
         </main>
+        {/* TODO(student support): the resource catalog currently has no verified crisis contacts; link here until the team supplies approved contact data. */}
+        {studentPortal && <Link className="student-help-float" to="/student/resources" aria-label="Need help now? Open support options"><span aria-hidden="true">?</span><span>Need help now?</span></Link>}
       </div>
     </div>
   );

@@ -19,7 +19,7 @@ export function StatCard({
   labelStyle = "default",
 }: StatCardProps) {
   return (
-    <div className={`portal-stat-card glass ${className}`.trim()}>
+    <div className={`portal-stat-card ${className}`.trim()}>
       <div className="portal-stat-card__top">
         <p className={labelStyle === "eyebrow" ? "portal-stat-card__label portal-stat-card__label--eyebrow" : "portal-stat-card__label"}>
           {label}

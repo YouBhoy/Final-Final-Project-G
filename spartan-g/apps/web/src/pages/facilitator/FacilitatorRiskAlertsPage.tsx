@@ -55,6 +55,16 @@ function formatAlertDate(ts: { toMillis?: () => number } | undefined): string {
   });
 }
 
+function formatAlertDateParts(ts: { toMillis?: () => number } | undefined): { date: string; time: string; iso?: string } {
+  if (!ts || typeof ts.toMillis !== "function") return { date: "—", time: "" };
+  const value = new Date(ts.toMillis());
+  return {
+    date: value.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+    time: value.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+    iso: value.toISOString(),
+  };
+}
+
 export function FacilitatorRiskAlertsPage() {
   const { user } = useAuth();
   const [alerts, setAlerts] = useState<AlertWithId[]>([]);
@@ -366,7 +376,15 @@ export function FacilitatorRiskAlertsPage() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
+            <table className="min-w-[1197px] w-full table-fixed divide-y divide-gray-200">
+              <colgroup>
+                <col className="w-[112px]" />
+                <col className="w-[190px]" />
+                <col className="w-[285px]" />
+                <col className="w-[145px]" />
+                <col className="w-[160px]" />
+                <col className="w-[305px]" />
+              </colgroup>
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
@@ -394,6 +412,7 @@ export function FacilitatorRiskAlertsPage() {
                   <tr key={alert.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
                       <Badge variant={SEVERITY_BADGE[alert.severity as AlertSeverity]}>
+                        <span className="mr-1 font-bold" aria-hidden="true">{alert.severity === "critical" || alert.severity === "high" ? "!" : alert.severity === "low" ? "•" : "i"}</span>
                         {alert.severity.charAt(0).toUpperCase() + alert.severity.slice(1)}
                       </Badge>
                     </td>
@@ -409,22 +428,29 @@ export function FacilitatorRiskAlertsPage() {
                         {alert.status.charAt(0).toUpperCase() + alert.status.slice(1)}
                       </Badge>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-700">
-                      {formatAlertDate(alert.createdAt)}
+                    <td className="px-6 py-3 text-xs text-gray-700">
+                      {(() => {
+                        const parts = formatAlertDateParts(alert.createdAt);
+                        return <div className="flex flex-col items-start"><span className="whitespace-nowrap">{parts.date}</span>{parts.time && <time className="whitespace-nowrap" dateTime={parts.iso}>{parts.time}</time>}</div>;
+                      })()}
                     </td>
-                    <td className="px-6 py-4 text-right text-sm">
-                      <div className="flex justify-end gap-2">
+                    <td className="px-6 py-3 text-right text-sm whitespace-nowrap">
+                      <div className="flex flex-nowrap justify-end gap-2">
                         <Button
                           size="sm"
                           variant="outline"
+                          className="!min-h-9 !px-3 !py-1 !text-xs whitespace-nowrap"
+                          aria-label={`View alert details for ${getStudentDisplay(alert)}`}
                           onClick={() => setSelectedAlert(alert)}
                         >
-                          View Details
+                          View
                         </Button>
                         {alert.status === "open" && (
                           <Button
                             size="sm"
                             variant="outline"
+                            className="!min-h-9 !px-3 !py-1 !text-xs whitespace-nowrap"
+                            aria-label={`Acknowledge alert for ${getStudentDisplay(alert)}`}
                             onClick={() => handleAcknowledge(alert.id)}
                           >
                             Acknowledge
@@ -433,6 +459,8 @@ export function FacilitatorRiskAlertsPage() {
                         {(alert.status === "open" || alert.status === "acknowledged") && (
                           <Button
                             size="sm"
+                            className="!min-h-9 !px-3 !py-1 !text-xs whitespace-nowrap"
+                            aria-label={`Resolve alert for ${getStudentDisplay(alert)}`}
                             onClick={() => handleResolve(alert.id)}
                           >
                             Resolve

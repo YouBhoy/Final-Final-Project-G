@@ -19,7 +19,7 @@
 .sg-public.landing .poster-connect{background:#eadbd0;color:#7c1b2a}
 .sg-public.landing .poster-pace{background:#a14b38;color:#fff2d6}
 .sg-public.landing .frosted-copy{position:relative;text-align:center;padding:32px 30px;max-width:840px;width:100%;z-index:1}
-.sg-public.landing .frosted-copy:before{content:'';position:absolute;inset:-26px -40px;z-index:-1;background:#f9f6f0e8;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.sg-public.landing .frosted-copy:before{content:'';position:absolute;inset:-26px -40px;z-index:-1;background:#f9f6f0;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 .sg-public.landing .frosted-copy h1{font-size:clamp(64px,6.7vw,96px);line-height:1.01;letter-spacing:-4px;max-width:none}
 .sg-public.landing .frosted-copy h1 em{color:#800000}
 .sg-public.landing .frosted-copy>.eyebrow{font-size:12px;letter-spacing:1.9px;margin-bottom:24px}

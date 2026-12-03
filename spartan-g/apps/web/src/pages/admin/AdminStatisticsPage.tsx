@@ -1,4 +1,4 @@
-﻿import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { StatisticsPanel } from '../../components/statistics/StatisticsPanel';
 import type { StatisticsView } from '../../components/statistics/StatisticsViews';

@@ -7,6 +7,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { appointmentService } from '@spartan-g/shared-services';
 import type { AppointmentDocument } from '@spartan-g/shared-types';
 import { Avatar } from '../../components/ui/Avatar';
+import { EmptyState } from '../../components/ui/EmptyState';
 
 export function StudentMessagesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -115,7 +116,7 @@ export function StudentMessagesPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search chats..."
               aria-label="Search chats"
-              className="glass-input w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] py-2 pl-10 pr-3 text-sm text-[var(--color-text)] outline-none placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
+              className="surface-input w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] py-2 pl-10 pr-3 text-sm text-[var(--color-text)] outline-none placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
             />
             </div>
           )}
@@ -123,23 +124,9 @@ export function StudentMessagesPage() {
 
         <div className="min-h-0 flex-1">
           {hasNoConversations ? (
-            <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-              <h3 className="mb-1 text-base font-semibold text-[var(--color-text)]">No conversations yet</h3>
-              <p className="mb-4 text-sm text-[var(--color-text-secondary)]">
-                Messaging becomes available after a facilitator accepts your appointment.
-              </p>
-              <a
-                href="/student/facilitators"
-                className="inline-flex rounded-[var(--radius-md)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white shadow-sm transition-all duration-150 hover:bg-[var(--color-primary-light)]"
-              >
-                Find a Facilitator
-              </a>
-            </div>
+            <EmptyState className="student-messages-empty" title="No conversations yet" description="Messaging becomes available after a facilitator accepts your appointment." action={<a href="/student/facilitators" className="inline-flex rounded-[var(--radius-md)] bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white shadow-sm transition-all duration-150 hover:bg-[var(--color-primary-light)]">Find a facilitator</a>} />
           ) : trimmedQuery && filteredConversations.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-              <h3 className="mb-1 text-base font-semibold text-[var(--color-text)]">No chats found</h3>
-              <p className="text-sm text-[var(--color-text-secondary)]">No chats match "{searchQuery.trim()}".</p>
-            </div>
+            <EmptyState className="student-messages-empty" title="No chats found" description={`No chats match "${searchQuery.trim()}".`} />
           ) : (
             <ConversationList
               conversations={filteredConversations}

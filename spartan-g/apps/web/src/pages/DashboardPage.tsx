@@ -92,7 +92,7 @@ export function DashboardPage({ title, portalName }: DashboardPageProps) {
         <HeroPattern />
 
         <div className="relative max-w-2xl">
-          <p className="text-sm font-medium tracking-wider text-[var(--color-accent)] uppercase">
+          <p className="text-sm font-medium tracking-wider text-white/90 uppercase">
             Welcome back, {studentName}
           </p>
           <h1 className="mt-1 font-[family-name:var(--font-heading)] text-2xl font-bold leading-tight text-white sm:text-3xl">

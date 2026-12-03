@@ -10,6 +10,7 @@ import {
 import type { Campus } from '@spartan-g/shared-types';
 import { CampusCombobox } from '../../components/ui/CampusCombobox';
 import { Avatar } from '../../components/ui/Avatar';
+import { EmptyState } from '../../components/ui/EmptyState';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -216,7 +217,7 @@ export function StudentFindFacilitatorPage() {
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search by facilitator name..."
           aria-label="Search facilitators by name"
-          className="glass-input w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] py-2.5 pl-10 pr-3 text-sm text-[var(--color-text)] outline-none transition-shadow placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
+          className="surface-input w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] py-2.5 pl-10 pr-3 text-sm text-[var(--color-text)] outline-none transition-shadow placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/20"
         />
       </div>
 
@@ -242,16 +243,13 @@ export function StudentFindFacilitatorPage() {
       )}
 
       {visibleFacilitators.length === 0 ? (
-        <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-10 text-center shadow-card">
-          <h3 className="mb-1 text-base font-semibold text-[var(--color-text)]">No facilitators found</h3>
-          <p className="text-sm text-[var(--color-text-secondary)]">
-            {facilitators.length === 0
+        <EmptyState className="student-empty-state" title="No facilitators found" description={
+            facilitators.length === 0
               ? 'No facilitators are currently available.'
               : trimmedQuery
                 ? `No facilitators match "${trimmedQuery}"${campusFilter !== 'all' ? ` at ${campusLabel(campusFilter)}` : ''}.`
                 : `There are currently no facilitators available at ${campusLabel(campusFilter)}.`}
-          </p>
-          {facilitators.length > 0 && (
+          action={facilitators.length > 0 && (
             <button
               type="button"
               onClick={() => { setSearchQuery(''); setCampusFilter('all'); }}
@@ -260,7 +258,7 @@ export function StudentFindFacilitatorPage() {
               {trimmedQuery ? (campusFilter !== 'all' ? 'Clear filters' : 'Clear search') : 'View All Campuses'}
             </button>
           )}
-        </div>
+        />
       ) : (
         <div className={`grid items-start gap-4 transition-[grid-template-columns] duration-300 ease-out ${gridCols}`}>
           {visibleFacilitators.map((fac) => {

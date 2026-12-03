@@ -4,9 +4,15 @@ import { profileRepository } from '@spartan-g/shared-services';
 import type { ProfileDocument } from '@spartan-g/shared-types';
 import { useAuth } from '../hooks/useAuth';
 import { useCampuses } from '../hooks/useCampuses';
-import { Avatar } from './ui/Avatar';
 
-export function StudentProfileBanner() {
+export interface StudentNextStep {
+  title: string;
+  description: string;
+  to: string;
+  action: string;
+}
+
+export function StudentProfileBanner({ nextStep }: { nextStep: StudentNextStep }) {
   const { user } = useAuth();
   const { campuses } = useCampuses();
   const [profile, setProfile] = useState<ProfileDocument | null>(null);
@@ -23,24 +29,26 @@ export function StudentProfileBanner() {
   }, [user?.uid]);
 
   const campus = profile?.campus || user?.campus;
-  const campusLabel = campuses.find((item) => item.key === campus)?.label || campus || 'Not set';
+  const campusLabel = campus
+    ? campuses.find((item) => item.key === campus)?.label.replace(/\s*[–-].*$/, '') || campus
+    : 'Campus not set';
   const nameParts = (user?.displayName || 'Student').trim().split(/\s+/).filter(Boolean);
   const firstName = nameParts[0] || 'Student';
   return (
-    <section className="student-profile-banner student-glass student-glass-hero" aria-labelledby="sd-hero-heading">
+    <section className="student-profile-banner surface-card student-hero-surface" aria-labelledby="sd-hero-heading">
       <div className="student-profile-main">
-        <Avatar name={user?.displayName || 'Student'} size="hero" shape="tile" className="student-monogram" />
         <div className="student-hero-copy">
           <p className="student-eyebrow">Your student guidance space</p>
           <h1 id="sd-hero-heading">Welcome back, {firstName}</h1>
-          <p className="student-email">{user?.email}</p>
-          <div className="student-hero-pills"><span>{campusLabel}</span><span>Student portal</span><span>{profile?.institution || 'Institution not set'}</span></div>
+          <div className="student-hero-pills"><span>{campusLabel}</span>{profile?.institution && <span>{profile.institution}</span>}</div>
+          {(!profile?.institution || failed) && <Link className="student-profile-prompt" to="/student/profile">Complete your profile <span aria-hidden="true">→</span></Link>}
         </div>
       </div>
-      <div className="student-hero-next student-glass">
+      <div className="student-hero-next surface-card">
         <p className="student-eyebrow">Your next step</p>
-        <p>{failed ? 'Some profile details could not load. View your profile to check them.' : 'At your own pace. Make a little space for yourself today.'}</p>
-        <Link className="student-soft-button" to="/student/profile">View profile</Link>
+        <h2>{nextStep.title}</h2>
+        <p>{nextStep.description}</p>
+        <Link className="student-soft-button" to={nextStep.to}>{nextStep.action}</Link>
       </div>
     </section>
   );

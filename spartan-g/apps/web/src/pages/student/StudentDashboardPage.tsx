@@ -1,14 +1,13 @@
-import { DashboardReadState } from "../../components/DashboardReadState";
 import { StudentProfileBanner } from "../../components/StudentProfileBanner";
-import "../../styles/student-warm.css";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { appointmentService } from "@spartan-g/shared-services";
 import { useStudentDashboard } from "../../hooks/useStudentDashboard";
-import { Spinner } from "../../components/ui/Spinner";
 import { StatCard } from "../../components/ui/StatCard";
-import { AnalyticsBars, AnalyticsDonut, AnalyticsLineChart } from "../../components/analytics/AnalyticsCharts";
+import { AnalyticsBars, AnalyticsDonut } from "../../components/analytics/AnalyticsCharts";
+import { EmptyState as SharedEmptyState } from "../../components/ui/EmptyState";
+import type { DashboardSection } from "../../hooks/useDashboardSections";
 import { notificationRoute, UiNotification } from "../../lib/notificationRouting";
 import type { AppointmentDocument } from "@spartan-g/shared-types";
 
@@ -62,7 +61,7 @@ const FOCUS_INSET =
 
 /** White card: 12px radius, 24px padding, thin border so it reads on the grey page. */
 const CARD =
-  "student-glass rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-card";
+  "surface-card rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-card";
 
 /** Typography levels. */
 const T_CARD_TITLE =
@@ -111,14 +110,23 @@ function formatTime(value: Date | null | undefined): string {
   return value.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-/** "2:30 PM" today, "Yesterday", otherwise "Oct 7". */
+/** Relative activity time, with the full date preserved in the time title. */
 function formatWhen(value: Date | null): string {
   if (!value) return "";
-  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const days = Math.round((startOfDay(new Date()) - startOfDay(value)) / 86_400_000);
-  if (days === 0) return formatTime(value);
-  if (days === 1) return "Yesterday";
-  return formatShortDate(value);
+  const elapsedMinutes = Math.max(0, Math.floor((Date.now() - value.getTime()) / 60_000));
+  if (elapsedMinutes < 60) return elapsedMinutes < 2 ? "Just now" : `${elapsedMinutes} minutes ago`;
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+  if (elapsedHours < 24) return elapsedHours === 1 ? "1 hour ago" : `${elapsedHours} hours ago`;
+  const days = Math.floor(elapsedHours / 24);
+  if (days < 7) return days === 1 ? "1 day ago" : `${days} days ago`;
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return weeks === 1 ? "1 week ago" : `${weeks} weeks ago`;
+  return `${Math.floor(days / 30)} months ago`;
+}
+
+function monthLabel(value: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(value);
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : value;
 }
 
 /* ─── Icons (heroicons outline paths) ─────────────────────────────────── */
@@ -192,28 +200,28 @@ function StatusBadge({ status }: { status: AppointmentStatus }) {
   );
 }
 
-/** Intentional empty state: icon, what is missing, what to do about it. */
-function EmptyState({
-  icon,
-  title,
-  text,
-  action,
-}: {
-  icon: string;
-  title: string;
-  text: string;
-  action?: ReactNode;
+function StudentReadState({ section, label, retry, kind, children }: {
+  section: DashboardSection<unknown>;
+  label: string;
+  retry: () => void;
+  kind: "stat" | "progress" | "analytics" | "list";
+  children: ReactNode;
 }) {
-  return (
-    <div className="flex flex-col items-center px-2 py-6 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-primary-pastel)] text-[var(--color-primary)]">
-        <Icon path={icon} className="h-6 w-6" />
-      </span>
-      <p className={`${T_BODY} mt-3 font-semibold`}>{title}</p>
-      <p className={`${T_SMALL} mt-1 max-w-xs`}>{text}</p>
-      {action && <div className="mt-4">{action}</div>}
-    </div>
-  );
+  const [takingLong, setTakingLong] = useState(false);
+  useEffect(() => {
+    if (!section.loading) { setTakingLong(false); return; }
+    const timer = window.setTimeout(() => setTakingLong(true), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [section.loading]);
+  if (section.loading) return takingLong
+    ? <div className="student-read-error" role="alert"><p>This is taking longer than expected. Please try again.</p><button type="button" onClick={retry}>Try again</button></div>
+    : <div className={`student-skeleton student-skeleton--${kind}`} role="status" aria-label={`Loading ${label}`} aria-busy="true"><span /><span /><span /></div>;
+  if (section.error || section.data === null) return <div className="student-read-error" role="alert"><p>We couldn’t load your {label} just now.</p><button type="button" onClick={retry}>Try again</button></div>;
+  return <>{children}</>;
+}
+
+function EmptyCalendarIllustration() {
+  return <svg viewBox="0 0 64 64" width="48" height="48" aria-hidden="true"><rect x="10" y="14" width="44" height="40" rx="9" fill="#F3D6D9"/><path d="M20 9v11M44 9v11M11 25h42" fill="none" stroke="#7a0c16" strokeWidth="3" strokeLinecap="round"/><path d="M23 36h6m7 0h6m-19 8h6m7 0h6" stroke="#7a0c16" strokeWidth="3" strokeLinecap="round"/></svg>;
 }
 
 interface ActivityItem {
@@ -232,26 +240,29 @@ export function StudentDashboardPage() {
   useEffect(()=>{document.title="Student Dashboard | SPARTAN-G";},[]);
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data, sections, loading, error, reload } = useStudentDashboard();
+  const { data, sections, error, reload } = useStudentDashboard();
 
 
   const total = data?.assessments?.total ?? 0;
   const completed = data?.assessments?.completed ?? 0;
-  const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-
-  if (loading && !data) {
-    return (
-      <div className="flex items-center justify-center py-24">
-        <Spinner label="Loading your dashboard…" />
-      </div>
-    );
-  }
+  const percent = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
 
   const next = data?.appointments?.next ?? null;
   const upcoming = data?.appointments?.upcoming ?? [];
   const unreadMessages = data?.messages?.unreadTotal ?? 0;
   const unreadNotifications = data?.notifications?.unreadCount ?? 0;
+  const messagesAndNotificationsLoaded = sections.messages.data !== null && sections.notifications.data !== null;
   const resumeId = data?.assessments?.resumeAssessmentId ?? null;
+  const inProgress = data?.assessments?.inProgress ?? 0;
+  const step = sections.appointments.data === null
+    ? { title: "Explore resources at your own pace", description: "Browse supportive guides and videos whenever it suits you.", to: "/resources", action: "Explore resources" }
+    : !next
+    ? { title: "Book your first session", description: "Connect with a facilitator when you feel ready.", to: "/student/appointments", action: "Request an appointment" }
+    : unreadMessages > 0
+      ? { title: "Read your new message", description: "Your facilitator has shared an update with you.", to: "/student/messages", action: "Open messages" }
+      : inProgress > 0
+        ? { title: "Continue your check-in", description: "Pick up whenever you have a quiet moment.", to: resumeId ? `/student/assessment/${resumeId}` : "/student/assessments", action: "Continue check-in" }
+        : { title: "Explore resources at your own pace", description: "Browse supportive guides and videos whenever it suits you.", to: "/resources", action: "Explore resources" };
   /** Click a notification -> mark read -> redirect to the relevant page. */
   const handleOpenNotification = (notification: UiNotification) => {
     if (!notification.isRead) {
@@ -268,7 +279,7 @@ export function StudentDashboardPage() {
       return {
         key: `n-${ui.id}`,
         kind: "notification",
-        title: ui.title,
+        title: ui.title || "A new update",
         detail: ui.body,
         when: toDate(ui.created_at),
         unread: !ui.isRead,
@@ -279,8 +290,8 @@ export function StudentDashboardPage() {
       (c): ActivityItem => ({
         key: `m-${c.id}`,
         kind: "message",
-        title: c.preview || "Conversation",
-        detail: "",
+        title: "New message",
+        detail: c.preview || "You have a new message.",
         when: c.lastMessageAt,
         unread: c.unread > 0,
         onOpen: () => navigate(`/student/messages?conversation=${encodeURIComponent(c.id)}`),
@@ -288,37 +299,36 @@ export function StudentDashboardPage() {
     ),
   ]
     .sort((a, b) => (b.when?.getTime() ?? 0) - (a.when?.getTime() ?? 0))
-    .slice(0, 6);
+    .slice(0, 5);
 
   const quickActions = [
-    { label: "Find a Facilitator", icon: ICON.search, to: "/student/facilitators" },
-    { label: "Book Appointment", icon: ICON.clock, to: "/student/appointments" },
+    { label: "Book an appointment", icon: ICON.clock, to: "/student/appointments" },
     { label: "Explore Resources", icon: ICON.clipboard, to: "/resources" },
     { label: "Send Message", icon: ICON.chat, to: "/student/messages" },
   ];
 
   return (
-      <div className="student-dashboard space-y-8">
-      <StudentProfileBanner />
-      <section className="student-support-callout"><div><p className="student-eyebrow">Your next step</p><h2>Explore your support options</h2><p>Connect with a facilitator or browse resources at your own pace.</p></div><div className="student-support-actions"><button onClick={()=>navigate('/student/facilitators')} className="student-main-button"><Icon path={ICON.search} />Find a facilitator</button><button onClick={()=>navigate('/student/appointments')} className="student-soft-button">Request an appointment</button></div></section>
+      <div className="student-dashboard">
+      <StudentProfileBanner nextStep={step} />
+      <section className="student-support-callout"><div><p className="student-eyebrow">Support options</p><h2>Explore what feels right for you</h2><p>Connect with a facilitator or browse resources at your own pace.</p></div><div className="student-support-actions"><button onClick={()=>navigate('/student/facilitators')} className="student-main-button"><Icon path={ICON.search} />Find a facilitator</button></div></section>
       {error && (
         <div
           role="alert"
           className="flex items-center justify-between gap-4 rounded-[var(--radius-lg)] border border-[var(--color-error)]/20 bg-[var(--color-error-bg)] px-4 py-3 text-sm text-[var(--color-error)]"
         >
-          <span>Some dashboard data could not be loaded: {error}</span>
+          <span>Some information could not load. You can try again.</span>
           <button
             onClick={reload}
             className={`shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-error)]/30 px-3 py-1 text-xs font-medium hover:bg-[var(--color-error)]/10 ${FOCUS}`}
           >
-            Retry
+            Try again
           </button>
         </div>
       )}
 
       {/* ─── Stat cards ─────────────────────────────────────────────────── */}
-      <section aria-label="Summary" className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <DashboardReadState section={sections.appointments} label="appointments" retry={reload}><StatCard className="student-glass-stat" 
+      <section aria-label="Summary" className={`grid grid-cols-1 gap-6 ${unreadMessages === 0 && unreadNotifications === 0 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
+        <StudentReadState section={sections.appointments} label="appointments" retry={reload} kind="stat"><StatCard className="student-stat-surface"
           label="Next appointment"
           icon={<span className="portal-stat-card__icon"><Icon path={ICON.calendar} className="h-5 w-5" /></span>}
           value={next ? formatShortDate(next.scheduledAt) : "None"}
@@ -327,34 +337,34 @@ export function StudentDashboardPage() {
               ? `${formatTime(next.scheduledAt)} with ${next.facilitatorName}`
               : "Book your first session"
           }
-        /></DashboardReadState>
-        <DashboardReadState section={sections.messages} label="messages" retry={reload}><StatCard className="student-glass-stat"
-          label="Unread messages"
-          icon={<span className="portal-stat-card__icon"><Icon path={ICON.message} className="h-5 w-5" /></span>}
-          value={unreadMessages}
-          caption={unreadMessages ? "From your facilitators" : "No new messages"}
-        /></DashboardReadState>
-        <DashboardReadState section={sections.notifications} label="notifications" retry={reload}><StatCard className="student-glass-stat"
-          label="Notifications"
-          icon={<span className="portal-stat-card__icon"><Icon path={ICON.bell} className="h-5 w-5" /></span>}
-          value={unreadNotifications}
-          caption={unreadNotifications ? "Unread alerts" : "You're all caught up"}
-        /></DashboardReadState>
+        /></StudentReadState>
+        {messagesAndNotificationsLoaded && unreadMessages === 0 && unreadNotifications === 0 ? <StatCard className="student-stat-surface" label="All caught up" icon={<span className="portal-stat-card__icon"><Icon path={ICON.bell} className="h-5 w-5" /></span>} value="✓" caption="No new messages or updates" /> : <>
+          <StudentReadState section={sections.messages} label="messages" retry={reload} kind="stat"><StatCard className="student-stat-surface"
+            label="Unread messages"
+            icon={<span className="portal-stat-card__icon"><Icon path={ICON.message} className="h-5 w-5" /></span>}
+            value={unreadMessages}
+            caption={unreadMessages ? "From your facilitators" : "No new messages"}
+          /></StudentReadState>
+          <StudentReadState section={sections.notifications} label="notifications" retry={reload} kind="stat"><StatCard className="student-stat-surface"
+            label="Notifications"
+            icon={<span className="portal-stat-card__icon"><Icon path={ICON.bell} className="h-5 w-5" /></span>}
+            value={unreadNotifications}
+            caption={unreadNotifications ? "New updates" : "You're all caught up"}
+          /></StudentReadState>
+        </>}
       </section>
 
       {/* ─── Assessment progress + Quick actions ────────────────────────── */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <section aria-labelledby="sd-assess-heading" className={`${CARD} student-progress-card lg:col-span-2`}>
-          <DashboardReadState section={sections.assessments} label="assessments" retry={reload}>
+          <StudentReadState section={sections.assessments} label="check-ins" retry={reload} kind="progress">
           <div className="sd-assessment-header">
             <div className="sd-assessment-copy">
               <h2 id="sd-assess-heading" className={T_CARD_TITLE}>
-                Pick up where you left off.
+                {total > 0 && percent === 100 ? "You're all caught up." : inProgress > 0 ? "Pick up where you left off." : "Take your first check-in."}
               </h2>
               <p className="sd-assessment-subtitle">
-                {total === 0
-                  ? "No assessments are available yet."
-                  : "Your wellbeing assessments are here whenever you’re ready."}
+                {total > 0 && percent === 100 ? "Your wellbeing check-ins are here whenever you're ready." : inProgress > 0 ? "Your wellbeing check-ins are here whenever you're ready." : total === 0 ? "A check-in will be here whenever you're ready to begin." : "Start with one small check-in whenever it feels right."}
               </p>
             </div>
             <p className="sd-assessment-percent font-[family-name:var(--font-heading)] text-3xl font-bold leading-none text-[var(--color-text)]">
@@ -365,7 +375,7 @@ export function StudentDashboardPage() {
           <div className="sd-progress-bar-row">
           <div
             role="progressbar"
-            aria-label="Assessments completed"
+            aria-label="Check-ins completed"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
@@ -377,17 +387,17 @@ export function StudentDashboardPage() {
             />
           </div>
           <button
-            onClick={() => navigate(resumeId ? `/student/assessment/${resumeId}` : "/student/assessments")}
+            onClick={() => navigate(resumeId && inProgress > 0 ? `/student/assessment/${resumeId}` : "/student/assessments")}
             className={BTN_PRIMARY}
-          >{resumeId ? "Continue assessment" : "View assessments"}</button>
+          >{total > 0 && percent === 100 ? "View check-ins" : inProgress > 0 && resumeId ? "Continue check-in" : "View check-ins"}</button>
           </div>
 
           <div className="sd-progress-counts">
-            <div className="student-glass student-glass-row"><strong>{completed}</strong><span>Completed</span></div>
-            <div className="student-glass student-glass-row"><strong>{data?.assessments?.inProgress ?? 0}</strong><span>In progress</span></div>
-            <div className="student-glass student-glass-row"><strong>{data?.assessments?.notStarted ?? 0}</strong><span>Not started</span></div>
+            <div className="surface-card student-row-surface"><strong>{completed}</strong><span>Completed</span></div>
+            <div className="surface-card student-row-surface"><strong>{inProgress}</strong><span>In progress</span></div>
+            <div className="surface-card student-row-surface"><strong>{data?.assessments?.notStarted ?? 0}</strong><span>Not started</span></div>
           </div>
-                  </DashboardReadState>
+                  </StudentReadState>
         </section>
 
         <aside aria-labelledby="sd-actions-heading" className={CARD}>
@@ -399,7 +409,7 @@ export function StudentDashboardPage() {
               <li key={action.label}>
                 <button
                   onClick={() => navigate(action.to)}
-                  className={`student-glass student-glass-row group flex w-full items-center gap-3 rounded-[var(--radius-md)] px-2 py-3 text-left transition-colors duration-150 hover:bg-[var(--color-primary-pastel)] ${FOCUS_INSET}`}
+                  className={`surface-card student-row-surface group flex w-full items-center gap-3 rounded-[var(--radius-md)] px-2 py-3 text-left transition-colors duration-150 hover:bg-[var(--color-primary-pastel)] ${FOCUS_INSET}`}
                 >
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-primary-pastel)] text-[var(--color-primary)]">
                     <Icon path={action.icon} />
@@ -418,41 +428,37 @@ export function StudentDashboardPage() {
       </div>
 
       {/* ─── Upcoming appointments + Recent activity ────────────────────── */}
-      <section aria-labelledby="sd-analytics-heading" className={CARD}>
-        <DashboardReadState section={sections.assessments} label="assessment analytics" retry={reload}>
+      <section aria-labelledby="sd-analytics-heading" className={`${CARD} student-checkins-card`}>
+        <StudentReadState section={sections.assessments} label="check-ins" retry={reload} kind="analytics">
           <div>
-            <h2 id="sd-analytics-heading" className={T_CARD_TITLE}>Assessment analytics</h2>
-            <p className={`${T_SMALL} mt-1`}>Based on your published assessments and submitted attempts.</p>
+            <h2 id="sd-analytics-heading" className={T_CARD_TITLE}>Your check-ins</h2>
           </div>
-          <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {(data?.assessments?.submittedAttempts ?? 0) > 1 ? <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div>
-              <h3 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Published assessment progress</h3>
-              <AnalyticsDonut title="Published assessment progress" rows={[
-                { label: "Completed", value: data?.assessments?.progressDistribution.completed ?? 0, color: '#fff' },
-                { label: "In progress", value: data?.assessments?.progressDistribution.inProgress ?? 0, color: 'rgba(255,255,255,.22)' },
-                { label: "Completed with an active retake", value: data?.assessments?.progressDistribution.activeRetakes ?? 0, color: 'rgba(255,255,255,.22)' },
-                { label: "Not started", value: data?.assessments?.progressDistribution.notStarted ?? 0, color: 'rgba(255,255,255,.22)' },
+              <h3 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Check-in progress</h3>
+              <AnalyticsDonut title="Check-in progress" completionValue={percent / 100} rows={[
+                { label: "Completed", value: data?.assessments?.progressDistribution.completed ?? 0, color: '#7a0c16' },
+                { label: "In progress", value: data?.assessments?.progressDistribution.inProgress ?? 0, color: '#c87880' },
+                { label: "Active check-in", value: data?.assessments?.progressDistribution.activeRetakes ?? 0, color: '#a93643' },
+                { label: "Available to begin", value: data?.assessments?.progressDistribution.notStarted ?? 0, color: '#8e8382' },
               ]} />
             </div>
             <div>
-              <h3 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Submissions by month</h3>
-              <AnalyticsLineChart title="Submitted assessment attempts in the last six months" rows={(data?.assessments?.progressTrend ?? []).map(row => ({ label: row.period, value: row.count }))} />
+              <h3 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Check-ins by month</h3>
+              <AnalyticsBars title="Check-ins by month" rows={(data?.assessments?.progressTrend ?? []).map(row => ({ label: monthLabel(row.period), value: row.count, detail: row.count === 1 ? "check-in" : "check-ins" }))} />
+              <p className="sr-only">Monthly check-ins: {(data?.assessments?.progressTrend ?? []).map(row => `${monthLabel(row.period)}: ${row.count}`).join(", ") || "no monthly activity yet"}.</p>
             </div>
-          </div>
-          <div className="mt-6 border-t border-[var(--color-border)] pt-5">
-            <h3 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Recorded scores by assessment</h3>
-            <AnalyticsBars title="Average recorded assessment scores, percent" rows={(data?.assessments?.scores ?? []).map(row => ({
-              label: row.title,
-              value: Math.round(row.average * 10) / 10,
-              detail: `% average · latest ${row.latest}% · ${row.submissions} scored ${row.submissions === 1 ? "attempt" : "attempts"}`,
-            }))} />
-          </div>
-        </DashboardReadState>
+          </div> : <div className="student-checkin-summary" role="img" aria-label={`${completed} of ${total} check-ins completed`}>
+            <span className="student-progress-ring" style={{ background: `conic-gradient(var(--brand-crimson) ${percent}%, #eadfe0 ${percent}% 100%)` }} aria-hidden="true"><span>{percent}%</span></span>
+            <p>{total > 0 ? `${completed} of ${total} check-in${total === 1 ? "" : "s"} completed` : "Your check-ins will appear here when available."}</p>
+            <span className="sr-only">{total > 0 ? `${completed} completed out of ${total} available.` : "No check-ins are available yet."}</span>
+          </div>}
+        </StudentReadState>
       </section>
 
       <div className="student-lower-grid grid grid-cols-1 gap-6 md:grid-cols-2">
         <section aria-labelledby="sd-upcoming-heading" className={CARD}>
-          <DashboardReadState section={sections.appointments} label="appointments" retry={reload}>
+          <StudentReadState section={sections.appointments} label="appointments" retry={reload} kind="list">
           <div className="flex items-center justify-between gap-3">
             <h2 id="sd-upcoming-heading" className={T_CARD_TITLE}>
               Upcoming appointments
@@ -466,17 +472,18 @@ export function StudentDashboardPage() {
 
           {upcoming.length === 0 ? (
             <>
-              <EmptyState
-                icon={ICON.calendar}
-                title="No upcoming appointments"
-                text="You don't have any appointments scheduled yet."
+              <SharedEmptyState
+                className="student-empty-state"
+                icon={<EmptyCalendarIllustration />}
+                title="Nothing on your calendar yet"
+                description="When you book a session, it will be waiting for you here."
                 action={
-                <button onClick={() => navigate("/student/appointments")} className={`${BTN_PRIMARY} student-main-button`}>
-                    Book an Appointment
+                  <button onClick={() => navigate("/student/appointments")} className={`${BTN_PRIMARY} student-main-button`}>
+                    Book an appointment
                   </button>
                 }
               />
-              <button className="sd-suggested-link" onClick={() => navigate("/student/facilitators")}>Suggested facilitators <Icon path={ICON.chevronRight} /></button>
+              <button className="sd-suggested-link" onClick={() => navigate("/student/facilitators")}><Icon path={ICON.search} />Suggested facilitators <Icon path={ICON.chevronRight} /></button>
             </>
           ) : (
             <ul className="mt-4 space-y-3">
@@ -496,7 +503,7 @@ export function StudentDashboardPage() {
               ))}
             </ul>
           )}
-                  </DashboardReadState>
+                  </StudentReadState>
         </section>
 
         <section aria-labelledby="sd-activity-heading" className={CARD}>
@@ -504,21 +511,13 @@ export function StudentDashboardPage() {
             <h2 id="sd-activity-heading" className={T_CARD_TITLE}>
               Recent activity
             </h2>
-            {activity.length > 0 && (
-              <button onClick={() => navigate("/student/messages")} className={LINK_BTN}>
-                Open messages
-              </button>
-            )}
+            <button onClick={() => navigate("/student/messages")} className={LINK_BTN}>
+              Open messages
+            </button>
           </div>
 
-          <DashboardReadState section={sections.messages} label="messages" retry={reload}>{null}</DashboardReadState>
-          <DashboardReadState section={sections.notifications} label="notifications" retry={reload}>{null}</DashboardReadState>
-          {activity.length === 0 && sections.messages.data && sections.notifications.data ? (
-            <EmptyState
-              icon={ICON.bell}
-              title="No recent activity"
-              text="Messages from facilitators and updates will show up here."
-            />
+          {sections.messages.loading || sections.notifications.loading ? <StudentReadState section={sections.messages.loading ? sections.messages : sections.notifications} label="recent activity" retry={reload} kind="list"><></></StudentReadState> : activity.length === 0 ? (
+            <SharedEmptyState className="student-empty-state" icon={<Icon path={ICON.bell} className="h-6 w-6" />} title="A quiet moment" description="New messages and updates will appear here when they arrive." />
           ) : (
             <ul className="-mx-2 mt-3 divide-y divide-[var(--color-border)]">
               {activity.map((item) => (
@@ -527,11 +526,11 @@ export function StudentDashboardPage() {
                     onClick={item.onOpen}
                     className={`sd-activity-button flex w-full items-start gap-3 rounded-[var(--radius-md)] px-2 py-3 text-left transition-colors duration-150 hover:bg-[var(--color-primary-pastel)] ${FOCUS_INSET}`}
                   >
-                    <span className={`sd-activity-icon ${item.kind === "message" ? "message" : /complet|accepted/i.test(`${item.title} ${item.detail}`) ? "completed" : "notification"} mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full`}>
+                    <span className="sd-activity-icon mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
                       <Icon path={item.kind === "message" ? ICON.chat : ICON.bell} />
                     </span>
                     <span className="sd-activity-copy">
-                      <span className="sr-only">{item.unread ? "Unread " : ""}</span>
+                      <span className="sr-only">{item.kind === "message" ? "Message. " : "Update. "}{item.unread ? "Unread. " : ""}</span>
                       <span
                         className={`block truncate text-[15px] ${
                           item.unread
@@ -544,9 +543,8 @@ export function StudentDashboardPage() {
                       {item.detail && (
                         <span className={`${T_SMALL} line-clamp-1 block`}>{item.detail}</span>
                       )}
-                      <span className={`${T_SMALL} block`}>{item.kind === "message" ? "Message" : "Notification"}</span>
                     </span>
-                    <span className="sd-activity-meta">{item.when ? formatWhen(item.when) : ""}{item.unread && <span aria-label="Unread" className="sd-activity-dot" />}</span>
+                    <time className="sd-activity-meta" dateTime={item.when?.toISOString()} title={item.when?.toLocaleString()}>{item.when ? formatWhen(item.when) : ""}{item.unread && <span aria-label="Unread" className="sd-activity-dot" />}</time>
                   </button>
                 </li>
               ))}

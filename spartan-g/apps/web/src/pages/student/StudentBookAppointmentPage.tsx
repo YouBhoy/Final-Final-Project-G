@@ -328,7 +328,7 @@ export function StudentBookAppointmentPage() {
         <button
           onClick={handleBook}
           disabled={!workHoursForDay || isBooking || noTimeLeftToday || timeTooEarly || !windowKeys.has(selectedKey)}
-          className="w-full py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 font-medium"
+          className="w-full py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-600 font-medium"
         >
           {isBooking ? 'Booking...' : 'Request Appointment'}
         </button>

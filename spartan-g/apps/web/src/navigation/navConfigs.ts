@@ -1,4 +1,4 @@
-import type { NavItem } from "../components/layout/Sidebar";
+import type { NavItem } from "../components/layout/navTypes";
 
 /**
  * Centralized navigation config for each role. Keeping these as data
@@ -71,10 +71,10 @@ const statisticsIcon =
   "M3 3v18h18M7 16v-4m5 4V8m5 8V5";
 
 export const adminNavItems: NavItem[] = [
-  { to: "/admin/dashboard", label: "Dashboard", iconPath: dashboardIcon },
-  { to: "/admin/statistics", label: "Statistics", iconPath: statisticsIcon },
-  { to: "/admin/users", label: "Users", iconPath: userIcon },
-  { to: "/admin/campuses", label: "Campuses", iconPath: templateIcon },
-  { to: "/admin/resources", label: "Resources", iconPath: resourceIcon },
-  { to: "/admin/settings", label: "Settings", iconPath: settingsIcon },
+  { to: "/admin/dashboard", label: "Dashboard", iconPath: dashboardIcon, group: "Overview" },
+  { to: "/admin/statistics", label: "Statistics", iconPath: statisticsIcon, group: "Overview" },
+  { to: "/admin/users", label: "Users", iconPath: userIcon, group: "People" },
+  { to: "/admin/campuses", label: "Campuses", iconPath: templateIcon, group: "People" },
+  { to: "/admin/resources", label: "Resources", iconPath: resourceIcon, group: "Content" },
+  { to: "/admin/settings", label: "Settings", iconPath: settingsIcon, group: "System" },
 ];

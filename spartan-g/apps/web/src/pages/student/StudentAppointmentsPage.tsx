@@ -14,6 +14,7 @@ import {
 import { AppointmentStatusBadge } from '../../components/appointments/AppointmentStatusBadge';
 import { Modal } from '../../components/ui/Modal';
 import { StudentIdentitySharing } from '../../components/appointments/StudentIdentitySharing';
+import { EmptyState } from '../../components/ui/EmptyState';
 
 type Appointment = AppointmentDocument & { id: string };
 type FacilitatorInfo = { name: string; campus?: string };
@@ -436,14 +437,11 @@ export function StudentAppointmentsPage() {
       </div>
 
       {list.length === 0 ? (
-        <div className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] shadow-card border border-[var(--color-border)] p-8 text-center">
-          <h3 className="mb-1 text-base font-semibold text-[var(--color-text)]">
-            {trimmedQuery ? 'No appointments found' : emptyCopy[filter][0]}
-          </h3>
-          <p className="text-sm text-[var(--color-text-secondary)]">
-            {trimmedQuery ? `No appointments match "${trimmedQuery}".` : emptyCopy[filter][1]}
-          </p>
-          {trimmedQuery ? (
+        <EmptyState
+          className="student-empty-state"
+          title={trimmedQuery ? 'No appointments found' : emptyCopy[filter][0]}
+          description={trimmedQuery ? `No appointments match "${trimmedQuery}".` : emptyCopy[filter][1]}
+          action={trimmedQuery ? (
             <button
               onClick={() => setSearchQuery('')}
               className="mt-5 inline-flex px-4 py-2 bg-[var(--color-primary)] text-white text-sm rounded-[var(--radius-md)] shadow-sm transition-all duration-150 hover:bg-[var(--color-primary-light)]"
@@ -451,14 +449,9 @@ export function StudentAppointmentsPage() {
               Clear search
             </button>
           ) : filter === 'upcoming' ? (
-            <a
-              href="/student/facilitators"
-              className="mt-5 inline-flex px-4 py-2 bg-[var(--color-primary)] text-white text-sm rounded-[var(--radius-md)] shadow-sm transition-all duration-150 hover:bg-[var(--color-primary-light)]"
-            >
-              Find a Facilitator
-            </a>
-          ) : null}
-        </div>
+            <a href="/student/facilitators" className="mt-5 inline-flex px-4 py-2 bg-[var(--color-primary)] text-white text-sm rounded-[var(--radius-md)] shadow-sm transition-all duration-150 hover:bg-[var(--color-primary-light)]">Find a facilitator</a>
+          ) : undefined}
+        />
       ) : (
         <div className="space-y-3">
           {list.map((apt, index) =>

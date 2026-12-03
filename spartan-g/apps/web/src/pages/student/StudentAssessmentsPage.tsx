@@ -57,7 +57,7 @@ export function StudentAssessmentsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Spinner label="Loading assessments…" />
+        <Spinner label="Loading check-ins…" />
       </div>
     );
   }
@@ -83,8 +83,9 @@ export function StudentAssessmentsPage() {
 
       {assessments.length === 0 ? (
         <EmptyState
-          title="No assessments available"
-          description="Check-in assessments will appear here when your facilitators publish them."
+          className="student-empty-state"
+          title="No check-ins available"
+          description="Check-ins will appear here when they are ready for you."
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

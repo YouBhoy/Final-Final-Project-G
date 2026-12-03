@@ -24,7 +24,7 @@ const variantStyles: Record<Variant, string> = {
 export function Badge({ variant = "default", children, className = "" }: BadgeProps) {
   return (
     <span
-      className={`glass-badge glass-badge--${variant} inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${variantStyles[variant]} ${className}`}
+      className={`status-chip status-chip--${variant} inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${variantStyles[variant]} ${className}`}
     >
       {children}
     </span>

@@ -12,9 +12,9 @@ const variantStyles: Record<string, string> = {
   primary:
     "bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-light)] focus:ring-[var(--color-accent)]",
   secondary:
-    "bg-[var(--color-text-secondary)] text-white hover:opacity-90 focus:ring-[var(--color-accent)]",
+    "border border-[var(--brand-crimson)] bg-white font-semibold text-[var(--brand-crimson)] hover:bg-[var(--rose-50)] focus:ring-[var(--brand-crimson)]",
   outline:
-    "border-2 border-[var(--color-primary)] text-[var(--color-primary)] hover:bg-[var(--color-primary)]/5 focus:ring-[var(--color-accent)]",
+    "border border-[var(--brand-crimson)] bg-white font-semibold text-[var(--brand-crimson)] hover:bg-[var(--rose-50)] focus:ring-[var(--brand-crimson)]",
   ghost:
     "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-alt)] focus:ring-[var(--color-accent)]",
   danger:
@@ -39,7 +39,7 @@ export function Button({
   return (
     <button
       className={`
-        glass-button glass-button-${variant} inline-flex items-center justify-center rounded-[var(--radius-md)] font-medium
+        portal-button portal-button-${variant} inline-flex items-center justify-center rounded-[var(--radius-md)] font-medium
         transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2
         disabled:opacity-50 disabled:cursor-not-allowed
         ${variantStyles[variant]}

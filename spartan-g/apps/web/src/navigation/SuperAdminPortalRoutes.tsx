@@ -15,11 +15,10 @@ import { adminNavItems } from "./navConfigs";
 export function SuperAdminPortalRoutes() {
   return (
     <PortalLayout
-      navPlacement="top"
+      navPlacement="side"
       portalName="Super Admin Portal"
       portalTagline="Manage the SPARTAN-G platform"
       navItems={adminNavItems}
-      backgroundImage="/campus-background.jpg"
     >
       <Routes>
         <Route index element={<Navigate to="dashboard" replace />} />

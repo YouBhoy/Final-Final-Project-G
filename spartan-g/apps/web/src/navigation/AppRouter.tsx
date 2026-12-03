@@ -63,7 +63,7 @@ function PrivacyDashboardBackground() {
     </PortalLayout>
   );
   if (user?.role === 'facilitator') return (
-    <PortalLayout navPlacement="top" portalName="Facilitator Portal" portalTagline="Support your students' wellbeing" navItems={facilitatorNavItems}>
+    <PortalLayout navPlacement="side" portalName="Facilitator Portal" portalTagline="Support your students' wellbeing" navItems={facilitatorNavItems}>
       <FacilitatorDashboardPage />
     </PortalLayout>
   );

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { lightColors } from "@spartan-g/shared-ui";
+import spartanGLogo from '../../assets/spartan-g-logo.png';
 
 interface AuthLayoutProps {
   title: string;
@@ -28,7 +29,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             <div className="flex items-center gap-3">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white p-1.5 shadow-lg shadow-red-500/15 ring-1 ring-black/5">
                 <img
-                  src="/spartan-g-logo.png"
+                  src={spartanGLogo}
                   alt="SPARTAN-G"
                   className="h-full w-full object-contain"
                 />
@@ -56,7 +57,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             </div>
 
             {/* Card */}
-            <div className="w-full max-w-lg rounded-[2rem] border border-slate-200/80 bg-white/95 p-6 shadow-[0_24px_70px_rgba(15,23,42,0.12)] backdrop-blur sm:p-8">
+            <div className="w-full max-w-lg rounded-[2rem] border border-slate-200/80 bg-white p-6 shadow-[0_24px_70px_rgba(15,23,42,0.12)] sm:p-8">
               {children}
             </div>
 
@@ -75,9 +76,9 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             }}
           />
           <div className="absolute inset-0 opacity-35 [background-image:radial-gradient(rgba(255,255,255,0.55)_1px,transparent_1px)] [background-size:22px_22px]" />
-          <div className="absolute -right-10 top-10 h-40 w-40 rounded-full border border-white/25 bg-white/10 blur-[1px]" />
-          <div className="absolute left-[-70px] top-1/2 h-56 w-56 -translate-y-1/2 rounded-full border border-white/20 bg-white/5" />
-          <div className="absolute bottom-10 right-12 h-20 w-20 rounded-[2rem] border border-white/20 bg-white/10 rotate-12" />
+          <div className="absolute -right-10 top-10 h-40 w-40 rounded-full border border-white/25 bg-transparent" />
+          <div className="absolute left-[-70px] top-1/2 h-56 w-56 -translate-y-1/2 rounded-full border border-white/20 bg-transparent" />
+          <div className="absolute bottom-10 right-12 h-20 w-20 rounded-[2rem] border border-white/20 bg-transparent rotate-12" />
 
           <div className="relative z-10 w-full max-w-xl">
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-white/80">
@@ -91,9 +92,9 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             </p>
 
             <div className="mt-10 grid max-w-lg gap-4 sm:grid-cols-2">
-              <div className="rounded-3xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
+              <div className="rounded-3xl border border-white/20 bg-[#68111b] p-4">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 text-sm font-semibold text-white">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#7a0c16] text-sm font-semibold text-white">
                     01
                   </span>
                   <div>
@@ -103,9 +104,9 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
                 </div>
               </div>
 
-              <div className="rounded-3xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
+              <div className="rounded-3xl border border-white/20 bg-[#68111b] p-4">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 text-sm font-semibold text-white">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#7a0c16] text-sm font-semibold text-white">
                     02
                   </span>
                   <div>
@@ -116,11 +117,11 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
               </div>
             </div>
 
-            <div className="mt-10 rounded-[2rem] border border-white/20 bg-white/10 p-5 backdrop-blur-sm">
+            <div className="mt-10 rounded-[2rem] border border-white/20 bg-[#68111b] p-5">
               <div className="flex items-center gap-5">
-                <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-[1.75rem] bg-white/95 p-3 shadow-lg shadow-black/10 ring-1 ring-black/5">
+                <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-[1.75rem] bg-white p-3 shadow-lg shadow-black/10 ring-1 ring-black/5">
                   <img
-                    src="/spartan-g-logo.png"
+                    src={spartanGLogo}
                     alt="SPARTAN-G"
                     className="h-full w-full object-contain"
                   />

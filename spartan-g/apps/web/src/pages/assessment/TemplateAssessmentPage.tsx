@@ -448,7 +448,7 @@ export function TemplateAssessmentPage() {
                 <Button 
                   variant="primary" 
                   onClick={() => setCurrentStep(totalSteps)}
-                  className="bg-green-600 hover:bg-green-700 text-white"
+                  className="bg-[var(--color-success)] hover:brightness-95 text-white"
                 >
                   Review & Submit
                 </Button>

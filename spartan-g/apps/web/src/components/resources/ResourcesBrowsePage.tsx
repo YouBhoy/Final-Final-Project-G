@@ -26,7 +26,7 @@ const ACTION_LABELS: Record<ResourceCategory, string> = {
 };
 
 const fieldClass =
-  "glass-input block min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] shadow-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30";
+  "surface-input block min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] shadow-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30";
 
 function getYouTubeEmbedUrl(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -132,7 +132,7 @@ export function ResourcesBrowsePage({ actorRole }: ResourcesBrowsePageProps) {
   return (
     <div className="space-y-6">
       {/* Intro banner */}
-      <div className="glass resource-page-hero">
+      <div className="surface-card resource-page-hero">
         <h1 className="text-[var(--color-text)]">
           Resources
         </h1>
@@ -159,7 +159,7 @@ export function ResourcesBrowsePage({ actorRole }: ResourcesBrowsePageProps) {
             <input
               id="res-search"
               type="search"
-              className={`${fieldClass} pl-10 placeholder:text-white/60`}
+              className={`${fieldClass} pl-10 placeholder:text-[var(--color-text-muted)]`}
               placeholder="Search resources…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}

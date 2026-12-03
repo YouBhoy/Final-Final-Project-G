@@ -221,7 +221,7 @@ export function FacilitatorSlotsPage() {
             <button
               onClick={handleCreateSlot}
               disabled={saving}
-              className="w-full py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
+              className="w-full py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-600"
             >
               {saving ? 'Creating...' : 'Create Slot'}
             </button>

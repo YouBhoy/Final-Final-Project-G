@@ -181,15 +181,15 @@ export function FacilitatorAppointmentsPage() {
         ) : (
           <div className="space-y-3">
             {pendingRequests.map(apt => (
-              <div key={apt.id} className="glass-row appointment-list-row border rounded-lg p-4">
+              <div key={apt.id} className="surface-row appointment-list-row border rounded-lg p-4">
                 <div className="flex justify-between items-start mb-2">
                   <div>
-                    <p className="text-[15px] font-semibold text-white">{studentNames[apt.studentId] || 'Student'}</p>
+                    <p className="text-[15px] font-semibold text-[var(--color-text)]">{studentNames[apt.studentId] || 'Student'}</p>
                     <p className="text-[13px] text-gray-500">{formatDateTime(apt.scheduledAt)} · {apt.durationMinutes} minutes</p>
                   </div>
                   <AppointmentStatusBadge status={apt.status} />
                 </div>
-                <div className="glass-row mb-3 rounded-2xl px-3 py-2">
+                <div className="surface-row mb-3 rounded-2xl px-3 py-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Student request</p>
                   <p className="mt-1 whitespace-pre-wrap text-sm text-gray-500">{getStudentRequestText(apt)}</p>
                 </div>
@@ -197,20 +197,20 @@ export function FacilitatorAppointmentsPage() {
                   <button
                     onClick={() => handleAction('accept', apt.id)}
                     disabled={actionLoading === apt.id}
-                    className="glass-button glass-button-primary px-4 py-1.5 text-sm disabled:bg-gray-400"
+                    className="portal-button portal-button-primary px-4 py-1.5 text-sm disabled:bg-gray-200 disabled:text-gray-600"
                   >
                     Accept
                   </button>
                   <button
                     onClick={() => handleAction('reschedule', apt.id)}
                     disabled={actionLoading === apt.id}
-                    className="glass-button glass-button-outline appointment-action-secondary px-4 py-1.5 text-sm disabled:bg-gray-400"
+                    className="portal-button portal-button-outline appointment-action-secondary px-4 py-1.5 text-sm disabled:bg-gray-200 disabled:text-gray-600"
                   >
                     Reschedule
                   </button>
                   <button
                     onClick={() => { setSelectedAppointment(apt); setFacilitatorNotes(apt.facilitatorNotes || ''); setShowNotesModal(true); }}
-                    className="glass-button glass-button-outline appointment-action-secondary px-4 py-1.5 text-sm"
+                    className="portal-button portal-button-outline appointment-action-secondary px-4 py-1.5 text-sm"
                   >
                     Notes
                   </button>
@@ -231,10 +231,10 @@ export function FacilitatorAppointmentsPage() {
         ) : (
           <div className="space-y-3">
             {upcoming.map(apt => (
-              <div key={apt.id} className="glass-row appointment-list-row border rounded-lg p-4">
+              <div key={apt.id} className="surface-row appointment-list-row border rounded-lg p-4">
                 <div className="flex justify-between items-start mb-2">
                   <div>
-                    <p className="text-[15px] font-semibold text-white">{studentNames[apt.studentId] || 'Student'}</p>
+                    <p className="text-[15px] font-semibold text-[var(--color-text)]">{studentNames[apt.studentId] || 'Student'}</p>
                     <p className="text-[13px] text-gray-500">{formatDateTime(apt.scheduledAt)} · {apt.durationMinutes} minutes</p>
                   </div>
                   <AppointmentStatusBadge status={apt.status} />
@@ -242,27 +242,27 @@ export function FacilitatorAppointmentsPage() {
                 <div className="flex gap-2 mt-3 flex-wrap">
                   <button
                     onClick={() => { setSelectedAppointment(apt); setOutcomeNotes(''); }}
-                    className="glass-button glass-button-primary px-4 py-1.5 text-sm"
+                    className="portal-button portal-button-primary px-4 py-1.5 text-sm"
                   >
                     Complete
                   </button>
                   <button
                     onClick={() => handleAction('no-show', apt.id)}
                     disabled={actionLoading === apt.id}
-                    className="glass-button glass-button-outline appointment-action-warning px-4 py-1.5 text-sm disabled:bg-gray-400"
+                    className="portal-button portal-button-outline appointment-action-warning px-4 py-1.5 text-sm disabled:bg-gray-200 disabled:text-gray-600"
                   >
                     No Show
                   </button>
                   <button
                     onClick={() => handleAction('cancel', apt.id)}
                     disabled={actionLoading === apt.id}
-                    className="glass-button glass-button-outline appointment-action-danger px-4 py-1.5 text-sm disabled:bg-gray-400"
+                    className="portal-button portal-button-outline appointment-action-danger px-4 py-1.5 text-sm disabled:bg-gray-200 disabled:text-gray-600"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={() => { setSelectedAppointment(apt); setFacilitatorNotes(apt.facilitatorNotes || ''); setShowNotesModal(true); }}
-                    className="glass-button glass-button-outline appointment-action-secondary px-4 py-1.5 text-sm"
+                    className="portal-button portal-button-outline appointment-action-secondary px-4 py-1.5 text-sm"
                   >
                     Notes
                   </button>
@@ -281,7 +281,7 @@ export function FacilitatorAppointmentsPage() {
           </h2>
           <div className="space-y-3">
             {rescheduleRequests.map(apt => (
-              <div key={apt.id} className="glass-row appointment-list-row border rounded-lg p-4">
+              <div key={apt.id} className="surface-row appointment-list-row border rounded-lg p-4">
                 <div className="flex justify-between items-start mb-2">
                   <div>
                     <p className="font-medium text-gray-900">{studentNames[apt.studentId] || 'Student'}</p>
@@ -315,7 +315,7 @@ export function FacilitatorAppointmentsPage() {
             {past.map(apt => {
               const isExpanded = expandedPastId === apt.id;
               return (
-                  <div key={apt.id} className="glass-row appointment-list-row border rounded-lg p-4">
+                  <div key={apt.id} className="surface-row appointment-list-row border rounded-lg p-4">
                   <div className="flex justify-between items-start gap-3">
                     <div>
                       <p className="font-medium text-gray-900">{studentNames[apt.studentId] || 'Student'}</p>
@@ -327,7 +327,7 @@ export function FacilitatorAppointmentsPage() {
                       <button
                         onClick={() => setExpandedPastId(isExpanded ? null : apt.id)}
                         aria-expanded={isExpanded}
-                        className="glass-button glass-button-outline appointment-action-secondary px-3 py-1.5 text-sm"
+                        className="portal-button portal-button-outline appointment-action-secondary px-3 py-1.5 text-sm"
                       >
                         {isExpanded ? 'Close' : 'Edit'}
                       </button>
@@ -337,34 +337,34 @@ export function FacilitatorAppointmentsPage() {
                     <div className="flex gap-2 mt-3 flex-wrap border-t pt-3">
                       <button
                         onClick={() => { setSelectedAppointment(apt); setOutcomeNotes(''); }}
-                        className="glass-button glass-button-primary px-4 py-1.5 text-sm"
+                        className="portal-button portal-button-primary px-4 py-1.5 text-sm"
                       >
                         Complete
                       </button>
                       <button
                         onClick={() => handleAction('no-show', apt.id)}
                         disabled={actionLoading === apt.id}
-                        className="glass-button glass-button-outline appointment-action-warning px-4 py-1.5 text-sm disabled:bg-gray-400"
+                        className="portal-button portal-button-outline appointment-action-warning px-4 py-1.5 text-sm disabled:bg-gray-200 disabled:text-gray-600"
                       >
                         No Show
                       </button>
                       <button
                         onClick={() => handleAction('cancel', apt.id)}
                         disabled={actionLoading === apt.id}
-                        className="glass-button glass-button-outline appointment-action-danger px-4 py-1.5 text-sm disabled:bg-gray-400"
+                        className="portal-button portal-button-outline appointment-action-danger px-4 py-1.5 text-sm disabled:bg-gray-200 disabled:text-gray-600"
                       >
                         Cancel
                       </button>
                       <button
                         onClick={() => handleAction('reschedule', apt.id)}
                         disabled={actionLoading === apt.id}
-                        className="glass-button glass-button-outline appointment-action-secondary px-4 py-1.5 text-sm disabled:bg-gray-400"
+                        className="portal-button portal-button-outline appointment-action-secondary px-4 py-1.5 text-sm disabled:bg-gray-200 disabled:text-gray-600"
                       >
                         Reschedule
                       </button>
                       <button
                         onClick={() => { setSelectedAppointment(apt); setFacilitatorNotes(apt.facilitatorNotes || ''); setShowNotesModal(true); }}
-                        className="glass-button glass-button-outline appointment-action-secondary px-4 py-1.5 text-sm"
+                        className="portal-button portal-button-outline appointment-action-secondary px-4 py-1.5 text-sm"
                       >
                         Notes
                       </button>
@@ -387,10 +387,10 @@ export function FacilitatorAppointmentsPage() {
             {history.map(apt => {
               const isExpanded = expandedHistoryId === apt.id;
               return (
-                <div key={apt.id} className="glass-row appointment-list-row border rounded-lg p-3">
+                <div key={apt.id} className="surface-row appointment-list-row border rounded-lg p-3">
                   <div className="appointment-history-content flex items-center justify-between gap-3">
                     <div className="appointment-history-copy">
-                      <p className="text-[15px] font-semibold text-white">{studentNames[apt.studentId] || 'Student'}</p>
+                      <p className="text-[15px] font-semibold text-[var(--color-text)]">{studentNames[apt.studentId] || 'Student'}</p>
                       <p className="text-[13px] text-gray-500">{formatDateTime(apt.scheduledAt)} · {apt.durationMinutes} minutes</p>
                     </div>
                     <div className="appointment-history-actions flex items-center gap-2">
@@ -398,7 +398,7 @@ export function FacilitatorAppointmentsPage() {
                       <button
                         onClick={() => setExpandedHistoryId(isExpanded ? null : apt.id)}
                         aria-expanded={isExpanded}
-                        className="glass-button glass-button-outline appointment-action-secondary px-3 py-1.5 text-sm"
+                        className="portal-button portal-button-outline appointment-action-secondary px-3 py-1.5 text-sm"
                       >
                         {isExpanded ? 'Close' : 'Edit'}
                       </button>
@@ -409,7 +409,7 @@ export function FacilitatorAppointmentsPage() {
                       <button
                         onClick={() => handleAction('reschedule', apt.id)}
                         disabled={actionLoading === apt.id}
-                        className="glass-button glass-button-outline appointment-action-secondary px-4 py-1.5 text-sm disabled:bg-gray-400"
+                        className="portal-button portal-button-outline appointment-action-secondary px-4 py-1.5 text-sm disabled:bg-gray-200 disabled:text-gray-600"
                       >
                         Reschedule
                       </button>
@@ -417,14 +417,14 @@ export function FacilitatorAppointmentsPage() {
                         <button
                           onClick={() => handleAction('cancel', apt.id)}
                           disabled={actionLoading === apt.id}
-                          className="glass-button glass-button-outline appointment-action-danger px-4 py-1.5 text-sm disabled:bg-gray-400"
+                          className="portal-button portal-button-outline appointment-action-danger px-4 py-1.5 text-sm disabled:bg-gray-200 disabled:text-gray-600"
                         >
                           Cancel
                         </button>
                       )}
                       <button
                         onClick={() => { setSelectedAppointment(apt); setFacilitatorNotes(apt.facilitatorNotes || ''); setShowNotesModal(true); }}
-                        className="glass-button glass-button-outline appointment-action-secondary px-4 py-1.5 text-sm"
+                        className="portal-button portal-button-outline appointment-action-secondary px-4 py-1.5 text-sm"
                       >
                         Notes
                       </button>
@@ -498,7 +498,7 @@ export function FacilitatorAppointmentsPage() {
           <button
             onClick={handleRequestReschedule}
             disabled={!rescheduleReason.trim() || actionLoading === rescheduleAppointmentId}
-            className="px-4 py-2 text-sm bg-amber-600 text-white rounded hover:bg-amber-700 disabled:bg-gray-400"
+            className="px-4 py-2 text-sm bg-[var(--color-warning)] text-white rounded hover:brightness-95 disabled:bg-gray-200 disabled:text-gray-600"
           >
             {actionLoading === rescheduleAppointmentId ? 'Sending...' : 'Request Reschedule'}
           </button>

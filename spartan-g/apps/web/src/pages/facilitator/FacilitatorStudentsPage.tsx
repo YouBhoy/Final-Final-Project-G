@@ -511,7 +511,7 @@ export function FacilitatorStudentsPage() {
         </p>
       </div>
 
-      <section aria-labelledby="fac-student-analytics" className="glass space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <section aria-labelledby="fac-student-analytics" className="surface-card space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="fac-student-analytics" className="text-lg font-semibold text-gray-900">Assessment participation</h2>
@@ -530,7 +530,7 @@ export function FacilitatorStudentsPage() {
               ["Submitted attempts", (assessmentActivity.submittedAttempts ?? 0).toLocaleString()],
               ["Students with submissions", `${assessmentActivity.studentsWithSubmissions ?? 0} / ${students.length}`],
               ["Published catalog completion", catalogCompletionRate === null ? "Unavailable" : `${catalogCompletionRate}%`],
-            ].map(([label, value]) => <div key={label} className="glass-row rounded-2xl p-3">
+            ].map(([label, value]) => <div key={label} className="surface-row rounded-2xl p-3">
               <p className="text-[13px] text-gray-500">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums text-gray-900">{value}</p>
             </div>)}
           </div>
@@ -538,8 +538,8 @@ export function FacilitatorStudentsPage() {
             <div>
               <h3 className="mb-3 text-sm font-semibold text-gray-800">Published catalog submissions</h3>
               <AnalyticsDonut title="Linked students by published assessment participation" completionValue={students.length ? (assessmentActivity.studentsWithSubmissions ?? 0) / students.length : 0} rows={[
-                { label: "At least one completed catalog assessment", value: assessmentActivity.studentsWithSubmissions ?? 0, color: '#fff' },
-                { label: "No completed catalog assessment found", value: Math.max(0, students.length - (assessmentActivity.studentsWithSubmissions ?? 0)), color: 'rgba(255,255,255,.22)' },
+                { label: "At least one completed catalog assessment", value: assessmentActivity.studentsWithSubmissions ?? 0, color: '#7a0c16' },
+                { label: "No completed catalog assessment found", value: Math.max(0, students.length - (assessmentActivity.studentsWithSubmissions ?? 0)), color: '#8e8382' },
               ]} />
             </div>
             <div>
@@ -563,7 +563,7 @@ export function FacilitatorStudentsPage() {
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="students-glass-table min-w-full divide-y divide-gray-200">
+            <table className="students-surface-card-table min-w-full divide-y divide-gray-200">
               <thead>
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">

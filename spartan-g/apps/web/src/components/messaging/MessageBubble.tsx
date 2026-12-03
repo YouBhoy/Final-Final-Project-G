@@ -26,8 +26,8 @@ export function MessageBubble({ message, isCurrentUser, status, showStatusLabel,
       <div
         className={`max-w-[80%] px-4 py-2 sm:max-w-[70%] ${
           isCurrentUser
-          ? 'glass-message-own rounded-2xl rounded-br-md bg-[var(--color-primary)] text-white'
-            : 'glass-message-other rounded-2xl rounded-bl-md bg-[var(--color-bg-alt)] text-[var(--color-text)]'
+          ? 'message-bubble-own rounded-2xl rounded-br-md bg-[var(--color-primary)] text-white'
+            : 'message-bubble-other rounded-2xl rounded-bl-md bg-[var(--color-bg-alt)] text-[var(--color-text)]'
         }`}
       >
         <p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>

@@ -3,6 +3,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { auth } from '../../firebase/firebase';
 import { loadPrivacyPolicy, type PrivacyPolicy } from '../../lib/privacyPolicy';
 import { acceptPrivacySession, privacySessionKey, readPrivacySession } from '../../lib/privacySession';
+import spartanGLogo from '../../assets/spartan-g-logo.png';
 
 export function PrivacyConsentGate({ children, background }: { children: ReactNode; background?: ReactNode }) {
   const { user, logout } = useAuth();
@@ -63,7 +64,7 @@ export function PrivacyConsentGate({ children, background }: { children: ReactNo
   return (
     <>
     <div aria-hidden="true" {...{ inert: '' }} className="pointer-events-none select-none">{background}</div>
-    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/25 px-4 py-8 backdrop-blur-md">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/55 px-4 py-8">
       {viewingPolicy && policy ? <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="privacy-reader-title"
         onKeyDown={onKeyDown} className="relative w-full max-w-2xl rounded-2xl bg-white p-6 text-slate-800 shadow-xl outline-none sm:p-8">
         <div className="mb-5 flex items-center justify-between gap-4">
@@ -72,7 +73,7 @@ export function PrivacyConsentGate({ children, background }: { children: ReactNo
         </div>
         <div id="privacy-policy-body" tabIndex={0} role="region" aria-label="Privacy policy body"
           className="max-h-[60vh] overflow-y-auto whitespace-pre-wrap border-y border-slate-200 py-5 pr-4 text-sm leading-7 text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500">{policy.body}</div>
-        <div className="mt-5 flex justify-end"><button type="button" onClick={() => setViewingPolicy(false)} className="rounded-full bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700">Back to agreement</button></div>
+        <div className="mt-5 flex justify-end"><button type="button" onClick={() => setViewingPolicy(false)} className="rounded-full bg-[var(--color-success)] px-6 py-3 text-sm font-semibold text-white hover:brightness-95">Back to agreement</button></div>
       </div> : <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="privacy-title"
         aria-describedby="privacy-intro" onKeyDown={onKeyDown}
         className="relative w-full max-w-xl rounded-2xl bg-white px-6 py-8 text-slate-800 shadow-xl outline-none sm:px-10 sm:py-10">
@@ -81,9 +82,7 @@ export function PrivacyConsentGate({ children, background }: { children: ReactNo
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
         </button>
         <div className="mb-4 flex flex-col items-center gap-5 text-center">
-          <svg className="h-14 w-14 text-emerald-500" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="m32 5 25 27-25 27L7 32 32 5Z" /><path d="m32 12 18 20-18 20-18-20 18-20Z" /><path d="M26 23h12M22 29h20M22 35h20M27 41h10" />
-          </svg>
+          <img src={spartanGLogo} width={56} height={56} className="h-14 w-14 object-contain" alt="" aria-hidden="true" />
           <h1 id="privacy-title" className="text-2xl font-medium tracking-tight text-slate-950">Before you continue</h1>
         </div>
         <p id="privacy-intro" className="mb-6 text-center text-sm text-slate-500">Please read our privacy policy before continuing to SPARTAN-G.</p>
@@ -106,7 +105,7 @@ export function PrivacyConsentGate({ children, background }: { children: ReactNo
           <button type="button" disabled={busy} onClick={() => void deny()}
             className="rounded-full border border-slate-300 px-6 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-600 disabled:opacity-50">{busy ? 'Signing out...' : 'Deny'}</button>
           <button type="button" disabled={!policy || !agreed || busy} onClick={() => { if (!policy || !agreed || busy) return; acceptPrivacySession(session); setAccepted(session); }}
-            className="rounded-full bg-emerald-600 px-8 py-3 text-sm font-semibold text-white hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">I Agree</button>
+            className="rounded-full bg-[var(--color-success)] px-8 py-3 text-sm font-semibold text-white hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-[var(--color-success)] focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600">I Agree</button>
         </div>
         <p className="mt-5 text-center text-xs text-slate-400">Deny signs you out. You will be asked again at your next login.</p>
       </div>}

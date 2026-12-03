@@ -115,7 +115,7 @@ export function FacilitatorWorkHoursPage() {
             const isEditing = editingDay === index;
 
             return (
-              <div key={index} className="glass-row work-hours-day-row flex items-center gap-4 p-3 border rounded-lg">
+              <div key={index} className="surface-row work-hours-day-row flex items-center gap-4 p-3 border rounded-lg">
                 <button
                   aria-label={day+" availability"}
                   aria-pressed={isActive}
@@ -141,25 +141,25 @@ export function FacilitatorWorkHoursPage() {
                       type="time"
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
-                      className="glass-input border rounded px-2 py-1 text-sm"
+                      className="surface-input border rounded px-2 py-1 text-sm"
                     />
                     <span className="text-gray-500">to</span>
                     <input
                       type="time"
                       value={endTime}
                       onChange={(e) => setEndTime(e.target.value)}
-                      className="glass-input border rounded px-2 py-1 text-sm"
+                      className="surface-input border rounded px-2 py-1 text-sm"
                     />
                     <button
                       onClick={() => handleSaveTime(index)}
                       disabled={saving}
-                      className="glass-button glass-button-primary px-3 py-1 text-xs disabled:opacity-60"
+                      className="portal-button portal-button-primary px-3 py-1 text-xs disabled:opacity-60"
                     >
                       {saving ? 'Saving...' : 'Save'}
                     </button>
                     <button
                       onClick={() => setEditingDay(null)}
-                      className="glass-button glass-button-outline px-3 py-1 text-xs"
+                      className="portal-button portal-button-outline px-3 py-1 text-xs"
                     >
                       Cancel
                     </button>
@@ -173,7 +173,7 @@ export function FacilitatorWorkHoursPage() {
                 {!isEditing && (
                   <button
                     onClick={() => startEdit(index)}
-                    className="glass-button glass-button-outline work-hours-edit px-3 py-1 text-xs"
+                    className="portal-button portal-button-outline work-hours-edit px-3 py-1 text-xs"
                   >
                     {isActive ? 'Edit' : 'Set Hours'}
                   </button>
