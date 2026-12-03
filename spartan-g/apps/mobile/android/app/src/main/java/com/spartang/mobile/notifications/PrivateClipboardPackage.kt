@@ -25,7 +25,7 @@ class PrivateClipboardModule(private val context: ReactApplicationContext) : Rea
     clearPending = true
     val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     try {
-      if (Build.VERSION.SDK_INT >= 29 && currentActivity?.hasWindowFocus() != true) return
+      if (Build.VERSION.SDK_INT >= 29 && context.currentActivity?.hasWindowFocus() != true) return
       val clip = manager.primaryClip
       if (clip?.description?.label == "Spartan-G private test" && clip.itemCount == 1 && clip.getItemAt(0).text?.toString() == value) {
         if (Build.VERSION.SDK_INT >= 28) manager.clearPrimaryClip() else manager.setPrimaryClip(ClipData.newPlainText("", ""))
@@ -35,7 +35,7 @@ class PrivateClipboardModule(private val context: ReactApplicationContext) : Rea
   }
   @ReactMethod fun copyToken(value: String, promise: Promise) {
     handler.post {
-      if (currentActivity?.hasWindowFocus() != true || value.length !in 32..4096 || !value.matches(Regex("[A-Za-z0-9_:\\-]+")) || value.startsWith("ExpoPushToken") || value.startsWith("ExponentPushToken")) {
+      if (context.currentActivity?.hasWindowFocus() != true || value.length !in 32..4096 || !value.matches(Regex("[A-Za-z0-9_:\\-]+")) || value.startsWith("ExpoPushToken") || value.startsWith("ExponentPushToken")) {
         promise.reject("copy_unavailable", "Private copy is unavailable."); return@post
       }
       try {

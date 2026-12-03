@@ -32,7 +32,7 @@ class BiometricDiagnosticModule(private val context: ReactApplicationContext) : 
   }
 
   @ReactMethod fun show(promise: Promise) {
-    val activity = currentActivity
+    val activity = context.currentActivity
     val type = sink()
     if (activity == null || type == null) { promise.reject("diagnostic_unavailable", "Diagnostic trace unavailable."); return }
     activity.runOnUiThread {
