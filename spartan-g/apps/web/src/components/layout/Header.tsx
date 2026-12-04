@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
 import { ROLE_LABELS } from "@spartan-g/shared-types";
@@ -51,6 +51,21 @@ export function Header({ portalName, portalTagline, onMenuClick, navPlacement = 
         ? null
         : "/student/profile";
   const displayName = user?.displayName ?? (roleKey === "super_admin" ? "" : user?.email ?? "");
+  const portalBrand = (
+    <div className={`portal-header-brand ${portalNavigationItems ? "flex" : "hidden sm:flex"} items-center gap-3`}>
+      {/* Official BatStateU Seal */}
+      <img src="/batstateu-logo.png" alt="BatStateU Seal" className="h-10 w-10 flex-shrink-0 rounded-full object-cover" />
+      <div className={`h-8 w-px bg-[var(--color-border)] ${portalNavigationItems ? "" : "hidden sm:block"}`} />
+      <div>
+        <h1 className="font-[family-name:var(--font-heading)] text-base font-semibold leading-tight text-[var(--color-primary)]">
+          {portalName}
+        </h1>
+        {portalTagline && (
+          <p className="text-xs text-[var(--color-text-secondary)]">{portalTagline}</p>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <header className={`portal-header${portalNavigationItems ? " portal-header--menu" : " portal-header--account-menu"}${portalNavigationRole === "facilitator" && portalNavigationItems ? " portal-header--facilitator" : ""}`}>
@@ -71,19 +86,11 @@ export function Header({ portalName, portalTagline, onMenuClick, navPlacement = 
           )}
 
           {/* University identifier — desktop */}
-          <div className={`portal-header-brand ${portalNavigationItems ? "flex" : "hidden sm:flex"} items-center gap-3`}>
-            {/* Official BatStateU Seal */}
-            <img src="/batstateu-logo.png" alt="BatStateU Seal" className="h-10 w-10 flex-shrink-0 rounded-full object-cover" />
-            <div className={`h-8 w-px bg-[var(--color-border)] ${portalNavigationItems ? "" : "hidden sm:block"}`} />
-            <div>
-              <h1 className="font-[family-name:var(--font-heading)] text-base font-semibold leading-tight text-[var(--color-primary)]">
-                {portalName}
-              </h1>
-              {portalTagline && (
-                <p className="text-xs text-[var(--color-text-secondary)]">{portalTagline}</p>
-              )}
-            </div>
-          </div>
+          {portalNavigationRole === "student" ? (
+            <Link to="/student/dashboard" aria-label="Go to dashboard" className="portal-header-home-link inline-flex min-w-0 items-center">
+              {portalBrand}
+            </Link>
+          ) : portalBrand}
 
           {!portalNavigationItems && (
             <div className="sm:hidden">
