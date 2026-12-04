@@ -7,7 +7,7 @@
 // the preview is local to the screen and never writes to the backend.
 
 import type { AssessmentAttemptDocument } from '@spartan-g/shared-types';
-import { buildForestCheckIns, type AttemptWithDef, type ForestCheckIn } from './forestUtils';
+import { buildForestCheckIns, type AttemptForForest, type ForestCheckIn } from './forestUtils';
 
 export type ForestPreviewKey = 'real' | 'zero' | 'one' | 'twelve' | 'fifty';
 
@@ -68,7 +68,7 @@ function mockSpecs(count: number): MockSpec[] {
  */
 export function buildPreviewCheckIns(count: number): ForestCheckIn[] {
   if (count <= 0) return [];
-  const entries: AttemptWithDef[] = mockSpecs(count).map((spec) => {
+  const entries: AttemptForForest[] = mockSpecs(count).map((spec) => {
     const submitted = new Date();
     submitted.setDate(submitted.getDate() - spec.daysAgo);
     submitted.setHours(spec.hour, spec.minutes, 0, 0);
@@ -89,10 +89,7 @@ export function buildPreviewCheckIns(count: number): ForestCheckIn[] {
       attemptNumber: 1,
     } as unknown as AssessmentAttemptDocument & { id: string };
 
-    return {
-      attempt,
-      def: { questions: spec.questionIds.map((id) => ({ id })) },
-    };
+    return { attempt };
   });
 
   return buildForestCheckIns(entries);

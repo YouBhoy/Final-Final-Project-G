@@ -78,7 +78,7 @@ export interface ForestCheckIn {
   streakDay: number;
   /** Human label for the sheet — instruments, or a friendly fallback. */
   instrumentsLabel: string;
-  /** 0..1 — answered ÷ total questions (drives tree size, same as v1). */
+  /** 0..1 — answered ÷ saved response entries; no assessment definition is fetched. */
   growRatio: number;
 }
 
@@ -97,20 +97,18 @@ function toDate(ts: unknown): Date {
   return new Date();
 }
 
-export interface AttemptWithDef {
+export interface AttemptForForest {
   attempt: AssessmentAttemptDocument & { id: string };
-  /** Assessment definition (or null when unavailable) — neutral question set only. */
-  def: { questions?: { id?: string }[] } | null;
 }
 
 /**
- * Instrument names for this check-in's assessment, inferred from neutral
- * question id prefixes (phq*, gad*, dass*) — same mapping the old screen used.
+ * Instrument names are inferred from neutral question id prefixes in the
+ * student's own saved answers; no assessment definition read is needed.
  */
-function detectInstruments(def: AttemptWithDef['def']): string[] {
+function detectInstruments(attempt: AttemptForForest['attempt']): string[] {
   const found = new Set<string>();
-  for (const question of def?.questions ?? []) {
-    const id = (question.id ?? '').toLowerCase();
+  for (const answer of attempt.answers ?? []) {
+    const id = (answer.questionId ?? '').toLowerCase();
     if (id.startsWith('phq')) found.add('PHQ-9');
     else if (id.startsWith('gad')) found.add('GAD-7');
     else if (id.startsWith('dass')) found.add('DASS-21');
@@ -123,7 +121,7 @@ function detectInstruments(def: AttemptWithDef['def']): string[] {
  * Species/size are seeded by attempt id; a check-in whose date is more than a
  * day after the previous one broke the streak → rendered as a bare tree.
  */
-export function buildForestCheckIns(entries: AttemptWithDef[]): ForestCheckIn[] {
+export function buildForestCheckIns(entries: AttemptForForest[]): ForestCheckIn[] {
   const sorted = [...entries].sort(
     (a, b) => toDate(a.attempt.submittedAt).getTime() - toDate(b.attempt.submittedAt).getTime(),
   );
@@ -138,12 +136,12 @@ export function buildForestCheckIns(entries: AttemptWithDef[]): ForestCheckIn[] 
     const rand = rngFor(attempt.id);
     const date = toDate(attempt.submittedAt);
 
-    const instruments = detectInstruments(entry.def);
-    const totalQuestions = Math.max(entry.def?.questions?.length ?? 0, 1);
-    const answered = (attempt.answers ?? []).filter(
+    const answers = attempt.answers ?? [];
+    const instruments = detectInstruments(attempt);
+    const answered = answers.filter(
       (a) => a.value !== undefined && a.value !== '',
     ).length;
-    const growRatio = Math.min(1, answered / totalQuestions);
+    const growRatio = answers.length === 0 ? 0 : answered / answers.length;
 
     // Streak gap: previous chronological check-in on the same or previous day.
     const prev = index > 0 ? sorted[index - 1].attempt.submittedAt : null;

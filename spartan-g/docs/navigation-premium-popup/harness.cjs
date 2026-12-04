@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'../..'),ts=require(require.resolve('typescript',{paths:[path.join(root,'apps/mobile')]}));
 function load(file,imports={}){const m={exports:{}},code=ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;vm.runInThisContext('(function(require,module,exports,fetch){'+code+'\n})',{filename:file})(n=>{assert.ok(Object.hasOwn(imports,n),'Unexpected import: '+n);return imports[n];},m,m.exports,()=>assert.fail('Navigation may not access network'));return m.exports;}
-const model=load('apps/mobile/src/navigation/expandable-navigation.ts'),theme=load('packages/shared-ui/src/theme/colors.ts');
+const featureFlags=load('apps/mobile/src/config/v1-features.ts'),model=load('apps/mobile/src/navigation/expandable-navigation.ts',{'../config/v1-features':featureFlags}),theme=load('packages/shared-ui/src/theme/colors.ts');
 const same=(a,b)=>a&&b&&a.length===b.length&&a.every((v,i)=>Object.is(v,b[i]));
 function fixture(portal='student',options={}){
  const slots=[],effects=[],animations=[],calls=[],contextChanges=[],listeners=new Map();let cursor=0,pending=[],tree,styles;

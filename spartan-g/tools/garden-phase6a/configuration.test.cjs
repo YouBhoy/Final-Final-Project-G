@@ -2,6 +2,7 @@ const { test } = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const ts = require('../../apps/mobile/node_modules/typescript');
 const { gardenResolution } = require('../../apps/mobile/garden-module-resolver.cjs');
+const { stagingResolution } = require('../../apps/mobile/staging/resolver.cjs');
 const root = path.resolve(__dirname, '../..');
 function load(relative, imports={}, globals={}) {
   const module={exports:{}};
@@ -22,6 +23,23 @@ test('normal/release graph rejects direct imports of fixture UI, local registrie
     'packages/shared-services/src/config/local-emulator-contract.ts','packages/shared-services/src/services/local-garden-operations.ts']) assert.throws(()=>resolve(relative,false,'1'),/excluded/);
   assert.ok(resolve('packages/shared-services/src/config/env.native.ts',false,'1').endsWith('env.normal.native.ts'));
   assert.ok(resolve('packages/shared-services/src/firebase/local-emulator-state.ts',false,'1').endsWith('local-emulator-state.disabled.ts'));
+});
+test('Android production resolution keeps the real Forest modules',()=>{
+  const forestFiles=[
+    'apps/mobile/src/screens/student/ForestScreen.tsx',
+    'apps/mobile/src/screens/student/components/forest/TreeDetailSheet.tsx',
+    'apps/mobile/src/screens/student/components/forest/ForestTree.tsx',
+    'apps/mobile/src/screens/student/components/forest/ForestIsland.tsx',
+    'apps/mobile/src/screens/student/components/forest/ForestCanvas.tsx',
+    'apps/mobile/src/screens/student/components/forest/forestUtils.ts',
+  ];
+  for(const relative of forestFiles){
+    const source={type:'sourceFile',filePath:path.join(root,relative)};
+    const garden=gardenResolution(source,{dev:false},'android',undefined);
+    const production=stagingResolution(garden,{dev:false},'android','production');
+    assert.equal(garden.filePath,source.filePath,relative);
+    assert.equal(production.filePath,source.filePath,relative);
+  }
 });
 test('iOS and unrecognized resolver contexts never select Android emulator mode',()=>{
   assert.throws(()=>resolve('apps/mobile/src/garden/GardenBackendBoundary.tsx',true,'1','ios'),/recognized Android/);

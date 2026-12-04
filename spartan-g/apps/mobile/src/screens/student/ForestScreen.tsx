@@ -17,10 +17,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Feather } from '@expo/vector-icons';
 import { captureRef } from 'react-native-view-shot';
-import type {
-  AssessmentDefinitionDocument,
-  StudentMobileStackParamList,
-} from '@spartan-g/shared-types';
+import type { StudentMobileStackParamList } from '@spartan-g/shared-types';
 import { CAMPUS_SHORT_LABELS } from '@spartan-g/shared-types';
 import { assessmentService, useAuthStore } from '@spartan-g/shared-services';
 import { borderRadius, fontSize, forestColors, forestSpeciesColors, spacing } from '@spartan-g/shared-ui';
@@ -45,7 +42,7 @@ import {
   milestoneLabel,
   periodRange,
   shiftPeriod,
-  type AttemptWithDef,
+  type AttemptForForest,
   type ChartBucket,
   type ForestCheckIn,
   type PeriodMode,
@@ -122,21 +119,7 @@ export function ForestScreen() {  const session = useAuthStore((s) => s.session)
         const all = await assessmentService.getAttemptsByStudent(session.uid);
         if (!current()) return;
 
-        // Fetch each assessment definition once (cached by id) so we can read
-        // the neutral question set — instrument presence + question count.
-        const defCache = new Map<string, AssessmentDefinitionDocument & { id: string }>();
-        for (const attempt of all) {
-          if (!defCache.has(attempt.assessmentId)) {
-            const def = await assessmentService.getAssessmentDefinition(attempt.assessmentId);
-            if (!current()) return;
-            if (def) defCache.set(attempt.assessmentId, def);
-          }
-        }
-
-        const entries: AttemptWithDef[] = all.map((attempt) => ({
-          attempt,
-          def: defCache.get(attempt.assessmentId) ?? null,
-        }));
+        const entries: AttemptForForest[] = all.map((attempt) => ({ attempt }));
 
         if (!current()) return;
         setDataSession(session); setSelected(null);
@@ -441,15 +424,17 @@ export function ForestScreen() {  const session = useAuthStore((s) => s.session)
         >
           <Feather name="share-2" size={20} color={forestColors.text} />
         </Pressable>
-        <Pressable
-          onPress={() => setShowPreviewMenu(true)}
-          style={styles.headerButton}
-          accessibilityRole="button"
-          accessibilityLabel="Preview forest with sample data"
-          hitSlop={8}
-        >
-          <Feather name="sliders" size={18} color={forestColors.textMuted} />
-        </Pressable>
+        {typeof __DEV__ !== 'undefined' && __DEV__ && (
+          <Pressable
+            onPress={() => setShowPreviewMenu(true)}
+            style={styles.headerButton}
+            accessibilityRole="button"
+            accessibilityLabel="Preview forest with sample data"
+            hitSlop={8}
+          >
+            <Feather name="sliders" size={18} color={forestColors.textMuted} />
+          </Pressable>
+        )}
       </View>
 
       <PeriodTabs
@@ -573,7 +558,6 @@ export function ForestScreen() {  const session = useAuthStore((s) => s.session)
       <TreeDetailSheet
         checkIn={dataSession === session ? selected : null}
         placeName={placeName}
-        studentId={session?.uid}
         onClose={closeSheet}
         onViewResults={viewResults}
       />

@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   Animated,
   Modal,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { borderRadius, fontSize, forestColors, spacing } from '@spartan-g/shared-ui';
-import { forestNoteService } from '@spartan-g/shared-services';
 import { ForestTree } from './ForestTree';
 import { formatLongDate, formatTime, type ForestCheckIn } from './forestUtils';
 import { SPECIES_LABEL } from './forestLayout';
@@ -18,15 +16,13 @@ import { useSensitiveCapture } from '../../../../security/ScreenCaptureBoundary'
 
 // ─── TreeDetailSheet ───────────────────────────────────────────────────────
 // Bottom sheet shown when a tree is tapped: date, time, place, streak info and
-// the existing per-tree note ("name this tree") feature, plus a shortcut to the
-// student's results screen. Deliberately free of any score/risk value.
+// a shortcut to the student's results screen. Deliberately free of any score,
+// risk value, or unavailable note backend.
 
 interface TreeDetailSheetProps {
   checkIn: ForestCheckIn | null;
   /** Place label for the check-in (campus label or a neutral fallback). */
   placeName: string;
-  /** Used for the note document (forest_notes/{attemptId}). */
-  studentId?: string;
   onClose: () => void;
   onViewResults: () => void;
 }
@@ -43,62 +39,13 @@ function Row({ label, value }: { label: string; value: string }) {
 export function TreeDetailSheet({
   checkIn,
   placeName,
-  studentId,
   onClose,
   onViewResults,
 }: TreeDetailSheetProps) {
   const captureReady = useSensitiveCapture(!!checkIn);
-  const [noteText, setNoteText] = useState('');
-  const [noteSaved, setNoteSaved] = useState('');
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [noteError, setNoteError] = useState<string | null>(null);
 
   // The sheet preview never sways — a single static frame is all it needs.
   const staticWind = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!checkIn) return;
-    let cancelled = false;
-    setNoteText('');
-    setNoteSaved('');
-    setEditing(false);
-    setNoteError(null);
-    (async () => {
-      const doc = await forestNoteService.getNote(checkIn.attemptId);
-      if (cancelled) return;
-      const existing = doc && doc.note.trim() ? doc.note.trim() : '';
-      setNoteSaved(existing);
-      setNoteText(existing);
-      setEditing(existing === '');
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [checkIn]);
-
-  const saveNote = useCallback(async () => {
-    if (!checkIn || !studentId) return;
-    const trimmed = noteText.trim();
-    if (trimmed === '' && noteSaved === '') {
-      setEditing(true);
-      return;
-    }
-    setSaving(true);
-    setNoteError(null);
-    const ok = await forestNoteService.saveNote({
-      studentId,
-      attemptId: checkIn.attemptId,
-      note: trimmed,
-    });
-    setSaving(false);
-    if (ok) {
-      setNoteSaved(trimmed);
-      setEditing(trimmed !== '');
-    } else {
-      setNoteError('Couldn’t save your note. Try again.');
-    }
-  }, [checkIn, studentId, noteText, noteSaved]);
 
   const streakLabel = useMemo(() => {
     if (!checkIn) return '';
@@ -151,45 +98,9 @@ export function TreeDetailSheet({
           {checkIn.minutes > 0 && <Row label="Time spent" value={`${checkIn.minutes} min`} />}
 
           <View style={styles.noteSection}>
-            <Text style={styles.noteLabel}>{noteSaved ? 'Tree name / note' : 'Name this tree'}</Text>
-            {editing ? (
-              <>
-                <TextInput
-                  style={styles.noteInput}
-                  value={noteText}
-                  onChangeText={setNoteText}
-                  placeholder="Give this tree a name or note"
-                  placeholderTextColor={forestColors.textMuted}
-                  maxLength={120}
-                  returnKeyType="done"
-                />
-                {noteError && <Text style={styles.noteError}>{noteError}</Text>}
-                <TouchableOpacity
-                  onPress={saveNote}
-                  style={styles.saveButton}
-                  disabled={saving}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.saveButtonText}>{saving ? 'Saving…' : 'Save'}</Text>
-                </TouchableOpacity>
-              </>
-            ) : noteSaved ? (
-              <View style={styles.noteRow}>
-                <Text style={styles.noteText}>{noteSaved}</Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    setNoteText(noteSaved);
-                    setEditing(true);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Edit tree note"
-                >
-                  <Text style={styles.editLink}>Edit</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <Text style={styles.noteEmpty}>No name yet.</Text>
-            )}
+            <Text style={styles.noteText}>
+              Tree names and notes are unavailable in this read-only build.
+            </Text>
           </View>
 
           <TouchableOpacity
@@ -251,28 +162,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   noteSection: { marginTop: spacing.sm, gap: spacing.xs },
-  noteLabel: { color: forestColors.textSecondary, fontSize: fontSize.xs, fontWeight: '700' },
-  noteInput: {
-    backgroundColor: forestColors.surface,
-    borderRadius: borderRadius.md,
-    color: forestColors.text,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-    fontSize: fontSize.sm,
-  },
-  noteError: { color: forestColors.golden, fontSize: fontSize.xs },
-  saveButton: {
-    alignSelf: 'flex-start',
-    backgroundColor: forestColors.chipActive,
-    borderRadius: borderRadius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-  },
-  saveButtonText: { color: forestColors.text, fontSize: fontSize.sm, fontWeight: '700' },
-  noteRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  noteText: { flex: 1, color: forestColors.text, fontSize: fontSize.sm },
-  editLink: { color: forestColors.grassLight, fontSize: fontSize.sm, fontWeight: '700' },
-  noteEmpty: { color: forestColors.textMuted, fontSize: fontSize.sm },
+  noteText: { color: forestColors.textMuted, fontSize: fontSize.xs },
   primaryButton: {
     marginTop: spacing.md,
     backgroundColor: forestColors.chipActive,
