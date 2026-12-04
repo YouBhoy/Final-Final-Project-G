@@ -1,5 +1,5 @@
 export const V1_FEATURES = {
-  garden: false,
+  garden: true,
   forest: false,
   spartyAssistant: false,
   aiSummaries: false,

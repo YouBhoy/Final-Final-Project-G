@@ -12,7 +12,7 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore, gardenService, assessmentService } from '@spartan-g/shared-services';
-import { StudentGardenDocument, AssessmentAttemptDocument, AssessmentDefinitionDocument, StudentMobileStackParamList } from '@spartan-g/shared-types';
+import { StudentGardenDocument, AssessmentAttemptDocument, StudentMobileStackParamList } from '@spartan-g/shared-types';
 import { lightColors } from '@spartan-g/shared-ui';
 import { Feather } from '@expo/vector-icons';
 import { GardenAtmosphere, GardenAmbient } from './components/GardenAtmosphere';
@@ -33,7 +33,6 @@ export function GardenScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [attempt, setAttempt] = useState<(AssessmentAttemptDocument & { id: string }) | null>(null);
-  const [assessmentDef, setAssessmentDef] = useState<(AssessmentDefinitionDocument & { id: string }) | null>(null);
   const [attemptLoading, setAttemptLoading] = useState(true);
 
   const [gardenEmpty, setGardenEmpty] = useState(false);
@@ -68,18 +67,16 @@ export function GardenScreen() {
   // Only confirmed check-ins represent saved progress. Drafts remain in Assessments.
   const loadAttempt = useCallback(async () => {
     const request = ++attemptRequest.current;
-    if (!session || session.role !== 'student') { setAttempt(null); setAssessmentDef(null); setAttemptLoading(false); return; }
+    if (!session || session.role !== 'student') { setAttempt(null); setAttemptLoading(false); return; }
     const current = () => request === attemptRequest.current && useAuthStore.getState().session === session;
-    setAttemptLoading(true); setAttemptError(false); setAttempt(null); setAssessmentDef(null);
+    setAttemptLoading(true); setAttemptError(false); setAttempt(null);
     try {
       const submittedAttempts = await assessmentService.getAttemptsByStudent(session.uid);
+      if (!current()) return;
       const chosen = submittedAttempts[0] ?? null;
       if (chosen) {
         if (chosen.studentId !== session.uid || !['submitted', 'graded'].includes(chosen.status) || !Array.isArray(chosen.answers) || chosen.answers.some(a => !a || typeof a.questionId !== 'string' || typeof a.value !== 'string')) throw Error('Invalid check-in');
-        const def = await assessmentService.getAssessmentDefinition(chosen.assessmentId);
-        if (!current()) return;
-        if (!def || !Array.isArray(def.questions)) throw Error('Invalid definition');
-        setAttempt(chosen); setAssessmentDef(def);
+        setAttempt(chosen);
       }
     } catch {
       if (current()) setAttemptError(true);
@@ -167,7 +164,6 @@ export function GardenScreen() {
   }
   const xpNeededForNextLevel = garden.level * 50;
   const xpProgressPercent = Math.min(Math.round((garden.xp / xpNeededForNextLevel) * 100), 100);
-  const totalQuestions = assessmentDef?.questions?.length ?? 0;
   const answeredCount = attempt ? attempt.answers.filter(a => a.value !== undefined && a.value !== '').length : 0;
 
   return <View style={styles.container}>
@@ -207,7 +203,7 @@ export function GardenScreen() {
       </View>
       <View style={styles.levelCard}><View style={styles.forestIcon}><Feather name="git-branch" size={30} color="#41834D" /></View><View style={styles.flexCopy}><Text style={styles.levelTitle}>Level {garden.level}</Text><Text style={styles.statHint}>Keep going! More growth awaits.</Text></View></View>
       {!isGardenBackendEnabled() && !clientGardenRewardsAvailable && <View style={styles.notice} accessibilityLiveRegion="polite"><View style={styles.bulb}><Feather name="sun" size={30} color="#B06A08" /></View><View style={styles.flexCopy}><Text style={styles.noticeTitle}>Your Well-being Matters</Text><GardenRewardStatus /></View></View>}
-      <Text style={styles.checkInCaption}>{attemptLoading ? 'Loading confirmed check-ins...' : attemptError ? 'Confirmed check-ins could not be loaded. Pull down to retry.' : attempt ? `Last confirmed check-in: ${attempt.submittedAt?.toDate?.().toLocaleDateString() ?? 'Date unavailable'} ? ${answeredCount} of ${totalQuestions} questions answered` : 'No confirmed check-ins yet'}</Text>
+      <Text style={styles.checkInCaption}>{attemptLoading ? 'Loading confirmed check-ins...' : attemptError ? 'Confirmed check-ins could not be loaded. Pull down to retry.' : attempt ? `Last confirmed check-in: ${attempt.submittedAt?.toDate?.().toLocaleDateString() ?? 'Date unavailable'} · ${answeredCount} answers saved` : 'No confirmed check-ins yet'}</Text>
       <View style={styles.comingSoon} pointerEvents="none"><Feather name="droplet" size={19} color="#FFF0CE" /><Text style={styles.comingSoonText}>More features coming soon!</Text><Feather name="feather" size={15} color="#CBE391" /></View>
     </ScrollView>
   </View>;

@@ -54,6 +54,7 @@ function harness({ existing, readError, createError } = {}) {
   });
   const { gardenService } = loadTs('packages/shared-services/src/services/garden.service.ts', {
     '../repositories/garden.repository': { gardenRepository },
+    '../config/garden-capabilities': { clientGardenRewardsAvailable: false },
   }, { error: (...args) => errors.push(args) });
   return { gardenRepository, gardenService, operations, errors, timestamp };
 }
