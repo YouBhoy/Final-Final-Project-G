@@ -1,0 +1,27 @@
+.web-loading-screen {
+  visibility: hidden;
+  animation: web-loading-reveal 0s 150ms forwards;
+}
+
+.web-loading-spinner {
+  animation: web-loading-spin 0.9s linear infinite;
+}
+
+@keyframes web-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes web-loading-reveal {
+  to { visibility: visible; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .web-loading-screen {
+    animation: none;
+    visibility: visible;
+  }
+
+  .web-loading-spinner {
+    animation: none;
+  }
+}
