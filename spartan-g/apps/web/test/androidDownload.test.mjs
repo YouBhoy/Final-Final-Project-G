@@ -23,7 +23,7 @@ const render = component => renderToStaticMarkup(React.createElement(MemoryRoute
 
 test('release links and checksum identify the exact approved v34 APK', () => {
   assert.equal(metadata.ANDROID_DOWNLOAD_PAGE, 'https://spartan-g-a2d80.web.app/download');
-  assert.equal(metadata.ANDROID_RELEASE.url, 'https://drive.google.com/file/d/1nMaBy-ZUFjgkrw6Pxr1Awdnm807NLJgW/view?usp=sharing');
+  assert.equal(metadata.ANDROID_RELEASE.url, 'https://drive.google.com/drive/folders/1qC8xqwYQBjnv4PqeoLh9_6b4du1_krOn?usp=sharing');
   assert.equal(metadata.ANDROID_RELEASE.sha256, 'ea34092f03653ec1ca88a248533ea58404b39e79f88e68cf7018dacc6ac7cfb1');
   assert.equal(metadata.ANDROID_RELEASE.version, '1.0.0 (34)');
   assert.equal(metadata.ANDROID_RELEASE.applicationId, 'com.spartang.mobile');
