@@ -98,13 +98,13 @@ export function StudentMessagesPage() {
   const hasNoConversations = !isLoading && !error && conversations.length === 0;
 
   return (
-    <div className="conversation-inbox flex h-[calc(100vh-8rem)] min-h-[480px] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-card">
+    <div className="conversation-inbox flex h-[calc(100dvh-13rem)] min-h-[360px] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-card">
       {/* Conversation list (full width on mobile until a chat is opened) */}
       <div
         className={`conversation-list-pane ${activeConversationId ? 'hidden md:flex' : 'flex'} w-full flex-col border-r border-[var(--color-border)] md:w-80 md:shrink-0`}
       >
         <div className="conversation-list-heading border-b border-[var(--color-border)] p-4">
-          <h2 className="text-lg font-semibold text-[var(--color-text)]">Messages</h2>
+          <h1 className="portal-page-title">Messages</h1>
           {conversations.length > 0 && (
             <div className="conversation-search-wrap relative mt-3">
             <svg className="conversation-search-icon pointer-events-none absolute inset-y-0 left-3 my-auto h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">

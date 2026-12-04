@@ -6,6 +6,7 @@ import { Badge } from "../ui/Badge";
 import { Card, CardBody } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
 import { Spinner } from "../ui/Spinner";
+import { PortalPageHeader } from "../layout/PortalPageHeader";
 
 const CATEGORY_LABELS: Record<ResourceCategory, string> = {
   article: "Article",
@@ -133,12 +134,7 @@ export function ResourcesBrowsePage({ actorRole }: ResourcesBrowsePageProps) {
     <div className="space-y-6">
       {/* Intro banner */}
       <div className="surface-card resource-page-hero">
-        <h1 className="text-[var(--color-text)]">
-          Resources
-        </h1>
-        <p className="resource-page-tagline">
-          Take a moment for yourself.
-        </p>
+        <PortalPageHeader title="Resources" subtitle="Take a moment for yourself." />
         <p className="resource-page-description">
           Explore videos, articles, guides, and helplines for managing stress, building
           healthy habits, and looking after your mental well-being.

@@ -64,7 +64,7 @@ export function PortalLayout({
           portalNavigationRole={role}
         />
         <RoleStripe role={role} />
-        <main className={`mx-auto w-full ${adminPortal ? "max-w-[1440px]" : "max-w-7xl"} px-4 py-6 sm:px-6 lg:px-8${studentPortal ? " student-page-main" : ""}`}>
+        <main className={`mx-auto w-full ${adminPortal ? "max-w-[1440px]" : studentPortal ? "student-page-main" : "max-w-7xl"} px-4 py-6 sm:px-6 lg:px-8`}>
           {children}
         </main>
         {/* TODO(student support): the resource catalog currently has no verified crisis contacts; link here until the team supplies approved contact data. */}

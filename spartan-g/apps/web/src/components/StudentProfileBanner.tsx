@@ -16,15 +16,15 @@ export function StudentProfileBanner({ nextStep }: { nextStep: StudentNextStep }
   const { user } = useAuth();
   const { campuses } = useCampuses();
   const [profile, setProfile] = useState<ProfileDocument | null>(null);
-  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     setProfile(null);
-    setFailed(false);
     if (user?.uid) profileRepository.getById(user.uid).then((value) => {
       if (active) setProfile(value);
-    }).catch(() => { if (active) setFailed(true); });
+    }).catch((error) => {
+      if (active) console.error('Failed to load student profile for dashboard banner:', error);
+    });
     return () => { active = false; };
   }, [user?.uid]);
 
@@ -39,13 +39,11 @@ export function StudentProfileBanner({ nextStep }: { nextStep: StudentNextStep }
       <div className="student-profile-main">
         <div className="student-hero-copy">
           <p className="student-eyebrow">Your student guidance space</p>
-          <h1 id="sd-hero-heading">Welcome back, {firstName}</h1>
+          <h1 id="sd-hero-heading" className="portal-page-title">Welcome back, {firstName}</h1>
           <div className="student-hero-pills"><span>{campusLabel}</span>{profile?.institution && <span>{profile.institution}</span>}</div>
-          {(!profile?.institution || failed) && <Link className="student-profile-prompt" to="/student/profile">Complete your profile <span aria-hidden="true">→</span></Link>}
         </div>
       </div>
       <div className="student-hero-next surface-card">
-        <p className="student-eyebrow">Your next step</p>
         <h2>{nextStep.title}</h2>
         <p>{nextStep.description}</p>
         <Link className="student-soft-button" to={nextStep.to}>{nextStep.action}</Link>

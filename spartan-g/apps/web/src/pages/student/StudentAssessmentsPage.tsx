@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Spinner } from "../../components/ui/Spinner";
+import { PortalPageHeader } from "../../components/layout/PortalPageHeader";
 type AssessmentWithId = PublishedAssessment;
 
 // The stored courseId is an internal key (e.g. "mental-health-screening"); show a readable label instead.
@@ -64,22 +65,18 @@ export function StudentAssessmentsPage() {
 
   if (error) {
     return (
-      <div className="mx-auto w-full max-w-[1100px] rounded-[var(--radius-md)] border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+      <div className="w-full rounded-[var(--radius-md)] border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
         Failed to load assessments: {error}
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--color-text)] sm:text-3xl">
-          Assessments
-        </h1>
-        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-          Take your check-in assessments to track your wellbeing.
-        </p>
-      </div>
+    <div className="w-full space-y-6">
+      <PortalPageHeader
+        title="Assessments"
+        subtitle="Take your check-in assessments to track your wellbeing."
+      />
 
       {assessments.length === 0 ? (
         <EmptyState

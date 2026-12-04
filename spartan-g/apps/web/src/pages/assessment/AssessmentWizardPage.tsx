@@ -90,8 +90,8 @@ function PageHeader({
         </button>
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="break-words text-xl font-bold text-[var(--color-text)] sm:text-2xl">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">{subtitle}</p>}
+        <h1 className="portal-page-title break-words">{title}</h1>
+        {subtitle && <p className="portal-page-subtitle">{subtitle}</p>}
       </div>
     </div>
   );

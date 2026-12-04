@@ -15,6 +15,7 @@ import { AppointmentStatusBadge } from '../../components/appointments/Appointmen
 import { Modal } from '../../components/ui/Modal';
 import { StudentIdentitySharing } from '../../components/appointments/StudentIdentitySharing';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { PortalPageHeader } from '../../components/layout/PortalPageHeader';
 
 type Appointment = AppointmentDocument & { id: string };
 type FacilitatorInfo = { name: string; campus?: string };
@@ -246,7 +247,7 @@ export function StudentAppointmentsPage() {
 
   if (appointments.length === 0) {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="w-full">
         <div className="rounded-[var(--radius-lg)] bg-[var(--color-surface)] shadow-card border border-[var(--color-border)] p-8 text-center">
           <svg className="w-20 h-20 text-[var(--color-text-muted)] mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -381,17 +382,14 @@ export function StudentAppointmentsPage() {
   const trimmedQuery = searchQuery.trim();
 
   return (
-    <div className="mx-auto w-full max-w-6xl">
-      {/* Heading */}
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">My Appointments</h1>
-          <p className="text-sm text-[var(--color-text-secondary)]">View and manage your facilitator sessions.</p>
-        </div>
-        <p className="text-sm font-medium text-[var(--color-text-secondary)]">
+    <div className="student-appointments w-full">
+      <PortalPageHeader
+        title="My Appointments"
+        subtitle="View and manage your facilitator sessions."
+        action={<p className="text-sm font-medium text-[var(--color-text-secondary)]">
           {appointments.length} session{appointments.length === 1 ? '' : 's'}
-        </p>
-      </div>
+        </p>}
+      />
 
       {/* Summary */}
       <div className="mb-5 grid grid-cols-3 gap-3">
@@ -416,9 +414,9 @@ export function StudentAppointmentsPage() {
               role="tab"
               aria-selected={filter === key}
               onClick={() => setFilter(key)}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+              className={`appointment-filter-tab rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
                 filter === key
-                  ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)]'
+                  ? 'bg-[var(--color-primary)] text-white'
                   : 'bg-[var(--color-bg-alt)] text-[var(--color-text-secondary)] hover:text-[var(--color-text)]'
               }`}
             >

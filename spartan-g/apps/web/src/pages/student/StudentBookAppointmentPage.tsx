@@ -203,12 +203,39 @@ export function StudentBookAppointmentPage() {
   return (
     <div className="max-w-lg mx-auto">
       <div className="bg-white rounded-lg shadow-sm border p-6">
+        <button
+          type="button"
+          aria-label="Go back"
+          onClick={() => {
+            const historyIndex = window.history.state?.idx;
+            if (typeof historyIndex === 'number' && historyIndex > 0) {
+              navigate(-1);
+            } else {
+              navigate('/student/facilitators');
+            }
+          }}
+          className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-md)] px-3 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-pastel)]"
+        >
+          <svg
+            className="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M19 12H5m0 0 7 7m-7-7 7-7" />
+          </svg>
+          <span>Back</span>
+        </button>
         {/* Facilitator info */}
         <div className="mb-6">
-          <h2 className="text-xl font-semibold text-gray-900">
+          <h1 className="portal-page-title">
             Book with {facilitator?.displayName || 'Facilitator'}
-          </h2>
-          <p className="text-sm text-gray-500">{facilitator?.email}</p>
+          </h1>
+          {facilitator?.email && <p className="portal-page-subtitle">{facilitator.email}</p>}
           <p className="text-xs text-gray-400 mt-1">
             Select a date and time below. Each appointment is 60 minutes. Bookings are limited to the current week
             (today through Saturday).

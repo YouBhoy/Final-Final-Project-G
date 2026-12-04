@@ -11,6 +11,7 @@ import type { Campus } from '@spartan-g/shared-types';
 import { CampusCombobox } from '../../components/ui/CampusCombobox';
 import { Avatar } from '../../components/ui/Avatar';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { PortalPageHeader } from '../../components/layout/PortalPageHeader';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -197,14 +198,11 @@ export function StudentFindFacilitatorPage() {
         : 'md:grid-cols-[1fr_1.35fr]';
 
   return (
-    <div className="mx-auto w-full max-w-[1100px]">
-      <h1 className="portal-background-copy mb-2 font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">Find a Facilitator</h1>
-      <p className="portal-background-copy mb-4 text-sm text-[var(--color-text-secondary)]">
-        Browse facilitators across all campuses or filter to a specific campus.
-        {user?.campus && (
-          <> Your campus: <span className="font-medium text-[var(--color-primary)]">{campusLabel(user.campus)}</span>.</>
-        )}
-      </p>
+    <div className="w-full">
+      <PortalPageHeader
+        title="Find a Facilitator"
+        subtitle={<>Browse facilitators across all campuses or filter to a specific campus.{user?.campus && <> Your campus: <span className="font-medium text-[var(--color-primary)]">{campusLabel(user.campus)}</span>.</>}</>}
+      />
 
       {/* Search */}
       <div className="relative mb-4">

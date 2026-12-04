@@ -8,6 +8,7 @@ import type { ProfileDocument } from '@spartan-g/shared-types';
 import { GENDER_OPTIONS } from '../../components/profile/ProfileSettingsForm';
 import { Card, CardBody } from '../../components/ui/Card';
 import { Avatar } from '../../components/ui/Avatar';
+import { PortalPageHeader } from '../../components/layout/PortalPageHeader';
 
 // ─── Icons (inline SVG, matching the rest of the app) ───────────
 
@@ -156,12 +157,8 @@ export function StudentProfilePage() {
   const show = (value?: string | null) => (value && value.trim() ? value : NOT_SET);
 
   return (
-    <div className="mx-auto w-full max-w-[900px]">
-      {/* Page heading */}
-      <div className="mb-5">
-        <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-[var(--color-text)]">My Profile</h1>
-        <p className="text-sm text-[var(--color-text-secondary)]">View your student account information.</p>
-      </div>
+    <div className="w-full">
+      <PortalPageHeader title="My Profile" subtitle="View your student account information." />
 
       {/* Profile header */}
       <Card className="mb-4">
