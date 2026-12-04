@@ -204,7 +204,6 @@ body { color: var(--text-primary); font-family: var(--font-body); -webkit-font-s
 .student-skeleton--progress { min-height:290px; }
 .student-skeleton--analytics { min-height:190px; }
 .student-skeleton--list { min-height:140px; }
-.student-profile-prompt { display:inline-flex; gap:6px; margin-top:10px; color:var(--brand-crimson); font-size:14px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
 .student-dashboard .student-support-callout p:not(.student-eyebrow) { margin-top:8px; color:var(--text-secondary); line-height:1.6; }
 .staff-dashboard, .facilitator-focus { color:var(--text-primary); }
 .facilitator-focus { --ff-radius:var(--radius-facilitator); }
@@ -273,7 +272,6 @@ body { color: var(--text-primary); font-family: var(--font-body); -webkit-font-s
 .portal-theme[data-role] button[class*="bg-[var(--color-primary)]"] { color:#fff !important; }
 .portal-theme :is(.surface-input,.surface-composer) { width:100%; border:1px solid #b8adae; background:#fff; color:var(--text-primary); }
 .portal-theme .surface-info-banner { background:#fff; }
-.portal-theme .student-profile-prompt { color:var(--brand-crimson); font-size:14px; font-weight:600; text-underline-offset:3px; }
 .facilitator-focus .ff-today-strip { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; padding:16px 0 20px; border-bottom:1px solid var(--border-default); }
 .facilitator-focus .ff-today-strip h1 { margin-top:4px; font:500 28px/1.2 var(--font-heading); }
 .facilitator-focus .ff-today-strip>div:nth-child(2) { display:grid; gap:4px; }
